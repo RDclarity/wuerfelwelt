@@ -190,7 +190,7 @@ const world=new Uint8Array(SX*SY*SZ);
 const colTop=new Int16Array(SX*SZ);
 const I=(x,y,z)=>(y*SZ+z)*SX+x;
 function get(x,y,z){if(x<0||z<0||x>=SX||z>=SZ||y<0||y>=SY)return 0;return world[I(x,y,z)]}
-function solidAt(x,y,z){if(y<0)return true;if(x<0||z<0||x>=SX||z>=SZ)return true;if(y>=SY)return false;return world[I(x,y,z)]!==0}
+function solidAt(x,y,z){if(y<0)return true;if(x<0||z<0||x>=SX||z>=SZ)return true;if(y>=SY)return false;const b=world[I(x,y,z)];return b!==0&&b!==14}  // Fackeln sind nicht fest
 
 // ================= Blöcke & Gegenstände =================
 // t = [oben, unten, seite] (Kachel im Atlas)
@@ -208,11 +208,12 @@ const BLOCK=[null,
   {n:'Grundgestein',t:[12,12,12],h:Infinity},
   {n:'Kiesweg',t:[15,15,15],h:.6,drop:'gravel'},
   {n:'Diamanterz',t:[35,35,35],h:4,drop:'diamond',pick:1},
+  {n:'Fackel',t:[50,50,50],h:.05,drop:'torch',tr:1,torch:1},
 ];
 const ITEMS={
   dirt:{n:'Erde',block:2}, stone:{n:'Stein',block:3}, log:{n:'Holz',block:4}, sand:{n:'Sand',block:6},
   planks:{n:'Bretter',block:7}, glass:{n:'Glas',block:9}, brick:{n:'Ziegel',block:10}, gravel:{n:'Kies',block:12},
-  diamond:{n:'Diamant'}, dsword:{n:'Diamantschwert',dmg:14,tool:1}, dpick:{n:'Diamantspitzhacke',pick:8,tool:1},
+  diamond:{n:'Diamant'}, torch:{n:'Fackel',block:14}, dsword:{n:'Diamantschwert',dmg:14,tool:1}, dpick:{n:'Diamantspitzhacke',pick:8,tool:1},
   coal:{n:'Kohle'}, stick:{n:'Stock'}, apple:{n:'Apfel',food:4},
   wsword:{n:'Holzschwert',dmg:4,tool:1}, ssword:{n:'Steinschwert',dmg:6,tool:1},
   wpick:{n:'Holzspitzhacke',pick:2.5,tool:1}, spick:{n:'Steinspitzhacke',pick:4.5,tool:1},
@@ -229,6 +230,7 @@ const RECIPES=[
   {out:'axe',n:1,need:{stone:3,log:1,stick:1}},
   {out:'bow',n:1,need:{stick:3,planks:1}},
   {out:'arrow',n:8,need:{stick:1,gravel:1}},
+  {out:'torch',n:4,need:{stick:1,coal:1}},
   {out:'dsword',n:1,need:{diamond:2,stick:1}},
   {out:'dpick',n:1,need:{diamond:3,stick:2}},
   {out:'csword',n:1,need:{glass:2,coal:2,stick:1}},
@@ -306,6 +308,8 @@ tile(45,(x,y)=>((x*2+y)%9<2)?nz([90,60,90],10):nz([150,104,140],12));      tile(
 tile(47,(x,y)=>((x*5+y*3)%11<1||(x+y*7)%13<1)?[190,30,30]:nz([44,34,52],12));     // Finsterkönig: dunkle Haut mit roten Rissen
 tile(48,(x,y)=>((y>=4&&y<=6)&&((x>=2&&x<=5)||(x>=10&&x<=13)))?(y===5?[255,240,120]:[255,40,30]):(y>=11&&y<=13&&x>1&&x<14)?((y===11||y===13)&&x%2===0?[255,255,255]:[90,0,0]):nz([44,34,52],10));
 tile(49,(x,y)=>((x+y)%5===0)?[255,250,180]:(y%6===2&&x%5===2)?[220,30,60]:nz([230,180,40],14));   // goldene Krone mit Rubinen
+tile(50,(x,y)=>((x+y)%4===0)?[110,78,40]:nz([150,108,60],12));                       // Fackel-Stiel
+tile(51,(x,y)=>{const d=Math.hypot(x-7.5,(y-9)*.8);return d<3?[255,250,200]:d<5?[255,210,70]:d<7?[255,140,30]:[230,80,20]});   // Flamme
 const diaSpots=[[4,4],[11,6],[6,11],[12,12]];
 tile(35,(x,y)=>{for(const [a,b] of diaSpots){const d=Math.abs(x-a)+Math.abs(y-b);if(d<=1)return (x===a-1||y===b-1)?[220,255,255]:[70,230,225];if(d===2)return [30,150,160]}return nz(STONE,18)});
 
@@ -317,10 +321,11 @@ function diag(a,b){const r=[];for(let i=a;i<=b;i++)r.push([i,15-i]);return r}
 function itemIcon(id){
   if(iconCache[id])return iconCache[id];
   const it=ITEMS[id];let url;
-  if(it.block)url=blockIcon(it.block);
+  if(it.block&&id!=='torch')url=blockIcon(it.block);
   else{
     const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
-    if(id==='diamond'){g.fillStyle='#1fb8b0';g.fillRect(4,6,8,6);g.fillRect(6,4,4,10);g.fillStyle='#5ff6ea';g.fillRect(5,6,6,4);g.fillRect(7,5,2,7);g.fillStyle='#fff';g.fillRect(6,6,2,2)}
+    if(id==='torch'){g.fillStyle='#8a5a2a';g.fillRect(7,6,2,9);g.fillStyle='#ff8c1e';g.fillRect(6,2,4,5);g.fillStyle='#ffe67a';g.fillRect(7,3,2,3)}
+    else if(id==='diamond'){g.fillStyle='#1fb8b0';g.fillRect(4,6,8,6);g.fillRect(6,4,4,10);g.fillStyle='#5ff6ea';g.fillRect(5,6,6,4);g.fillRect(7,5,2,7);g.fillStyle='#fff';g.fillRect(6,6,2,2)}
     else if(id==='coal'){g.fillStyle='#222';g.fillRect(4,5,8,7);g.fillRect(5,4,5,9);g.fillStyle='#444';g.fillRect(6,6,2,2)}
     else if(id==='stick'){px(g,'#7a5a32',diag(3,12));px(g,'#5a3e20',diag(3,12).map(([x,y])=>[x+1,y]))}
     else if(id==='apple'){g.fillStyle='#d02a2a';g.fillRect(4,6,8,8);g.fillRect(3,7,10,6);g.fillStyle='#ff7070';g.fillRect(5,7,2,2);g.fillStyle='#5a3e20';g.fillRect(8,3,1,3);g.fillStyle='#3a8a2a';g.fillRect(9,3,3,2)}
@@ -452,7 +457,7 @@ function buildVillage(vx,vz){
 let cave=null;
 function buildCave(){
   const gy=village.y,vx=village.x,vz=village.z;
-  const cx=vx+23,cz=vz,cy=gy-4.5,RX=7,RY=3,RZ=6,floorY=gy-8;
+  const cx=vx+27,cz=vz,cy=gy-4.5,RX=11,RY=4.5,RZ=9,floorY=gy-8;
   const inE=(x,y,z,a)=>((x-cx)/(RX+a))**2+((y-cy)/(RY+a))**2+((z-cz)/(RZ+a))**2<1;
   // Hülle aus Stein, damit die Halle oben dicht ist
   for(let x=cx-RX-3;x<=cx+RX+3;x++)for(let z=cz-RZ-3;z<=cz+RZ+3;z++)for(let y=floorY;y<=gy;y++)
@@ -462,9 +467,9 @@ function buildCave(){
     if(inE(x,y,z,0))put(x,y,z,0);
   for(let x=cx-RX;x<=cx+RX;x++)for(let z=cz-RZ;z<=cz+RZ;z++)
     if(((x-cx)/RX)**2+((z-cz)/RZ)**2<1)put(x,floorY,z,12);
-  // Treppe vom Dorfweg hinunter
-  for(let t=0;t<=7;t++){
-    const x=vx+15+t,f=gy-1-t;
+  // Treppe vom Dorfweg hinunter (verlängert bis in die große Halle)
+  for(let t=0;t<=9;t++){
+    const x=vx+15+t,f=Math.max(floorY,gy-1-t);
     for(let z=vz-1;z<=vz+1;z++){
       put(x,f,z,12);for(let y=f+1;y<=f+3;y++)put(x,y,z,0);
       if(t>0)put(x,f+4,z,3);                         // Decke
@@ -475,9 +480,21 @@ function buildCave(){
   for(let y=gy;y<=gy+3;y++){put(vx+15,y,vz-2,3);put(vx+15,y,vz+2,3)}
   for(let z=vz-2;z<=vz+2;z++)put(vx+15,gy+3,z,3);
   // Glaskristalle auf dem Boden
-  for(const [dx,dz,h] of [[-4,-3,2],[3,4,3],[5,-2,2],[-2,4,1],[0,-4,2]])for(let y=1;y<=h;y++)put(cx+dx,floorY+y,cz+dz,9);
+  for(const [dx,dz,h] of [[-4,-3,2],[3,4,3],[5,-2,2],[-2,4,1],[0,-4,2],[7,5,3],[-6,-5,2],[8,-4,2],[-5,6,3],[2,0,1]])for(let y=1;y<=h;y++)put(cx+dx,floorY+y,cz+dz,9);
   // Diamanten und Kohle in den Wänden
-  for(const [dx,dy,dz,id] of [[RX,1,0,13],[-RX+1,1,2,13],[2,1,-RZ,13],[-3,1,RZ,13],[RX-1,2,-3,8],[-RX+1,2,-2,8],[4,1,RZ-1,8]])put(cx+dx,floorY+dy,cz+dz,id);
+  for(const [dx,dy,dz,id] of [[RX,1,0,13],[-RX+2,1,4,13],[3,1,-RZ,13],[-4,1,RZ,13],[RX-1,1,-4,13],[6,1,RZ-1,13],
+                               [RX-1,2,-3,8],[-RX+2,2,-4,8],[4,1,RZ-1,8],[-2,1,-RZ+1,8]])put(cx+dx,floorY+dy,cz+dz,id);
+  // Fackeln rundherum an den Wänden der Halle
+  for(let k=0;k<16;k++){
+    const an=k/16*Math.PI*2;
+    for(let r=1;r<14;r++){                       // vom Rand nach innen gehen, bis Platz frei ist
+      const x=Math.round(cx+Math.cos(an)*(RX-r*.5)),z=Math.round(cz+Math.sin(an)*(RZ-r*.5)),y=floorY+3;
+      if(get(x,y,z)===0&&(solidAt(x+1,y,z)||solidAt(x-1,y,z)||solidAt(x,y,z+1)||solidAt(x,y,z-1))){put(x,y,z,14);break}
+    }
+  }
+  // Fackeln an der Treppe und am Eingangsbogen
+  for(const t of [2,5,8]){const f=Math.max(floorY,gy-1-t);put(vx+15+t,f+3,t%2?vz+1:vz-1,14)}
+  put(vx+14,gy+2,vz-2,14);put(vx+14,gy+2,vz+2,14);
   for(let x=cx-RX-4;x<=cx+RX+4;x++)for(let z=cz-RZ-4;z<=cz+RZ+4;z++)if(x>=0&&z>=0&&x<SX&&z<SZ)calcTop(x,z);
   for(const ch of chunks)ch.dirty=true;
   cave={x:cx,z:cz,y:floorY};
@@ -574,10 +591,35 @@ const NCX=SX/CS,NCZ=SZ/CS;
 const chunks=[];
 for(let cx=0;cx<NCX;cx++)for(let cz=0;cz<NCZ;cz++)chunks.push({cx,cz,buf:gl.createBuffer(),n:0,dirty:true});
 const chunkAt=(x,z)=>chunks[Math.floor(x/CS)*NCZ+Math.floor(z/CS)];
+// Licht von Fackeln: Helligkeit 0..7 je Zelle (7 direkt an der Fackel)
+const tlight=new Uint8Array(SX*SY*SZ);
+function computeTorchLight(){
+  tlight.fill(0);
+  for(let i=0;i<world.length;i++){
+    if(world[i]!==14)continue;
+    const x=i%SX,z=Math.floor(i/SX)%SZ,y=Math.floor(i/(SX*SZ));
+    for(let dy=-6;dy<=6;dy++)for(let dz=-6;dz<=6;dz++)for(let dx=-6;dx<=6;dx++){
+      const d=Math.abs(dx)+Math.abs(dy)+Math.abs(dz);if(d>6)continue;
+      const X=x+dx,Y=y+dy,Z=z+dz;if(X<0||Z<0||Y<0||X>=SX||Z>=SZ||Y>=SY)continue;
+      const j=I(X,Y,Z),l=7-d;if(tlight[j]<l)tlight[j]=l;
+    }
+  }
+}
+function pushBox(a,x0,y0,z0,x1,y1,z1,tileI,shade){
+  for(const f of FACES)pushQuad(a,f.c.map(([u,v,w])=>[u?x1:x0,v?y1:y0,w?z1:z0]),tileI,f.s*shade);
+}
 function buildChunk(ch){
   const a=[],x0=ch.cx*CS,z0=ch.cz*CS;
   for(let y=0;y<SY;y++)for(let z=z0;z<z0+CS;z++)for(let x=x0;x<x0+CS;x++){
     const id=world[I(x,y,z)];if(!id)continue;const b=BLOCK[id];
+    if(id===14){                                   // Fackel: Stiel + Flamme, an der Wand dahinter "aufgehängt"
+      let ox=0,oz=0;
+      if(solidAt(x+1,y,z))ox=.32;else if(solidAt(x-1,y,z))ox=-.32;else if(solidAt(x,y,z+1))oz=.32;else if(solidAt(x,y,z-1))oz=-.32;
+      const cx=x+.5+ox,cz=z+.5+oz;
+      pushBox(a,cx-.06,y+.05,cz-.06,cx+.06,y+.62,cz+.06,50,1.15);
+      pushBox(a,cx-.1,y+.6,cz-.1,cx+.1,y+.86,cz+.1,51,1.4);
+      continue;
+    }
     for(const f of FACES){
       const nx=x+f.d[0],ny=y+f.d[1],nzz=z+f.d[2];
       if(ny<0)continue;
@@ -585,6 +627,7 @@ function buildChunk(ch){
       if(n&&!(BLOCK[n].tr&&n!==id))continue;
       let sh=f.s;
       if(nx>=0&&nzz>=0&&nx<SX&&nzz<SZ&&ny<colTop[nx*SZ+nzz])sh*=.68;
+      if(nx>=0&&nzz>=0&&nx<SX&&nzz<SZ&&ny<SY){const tl=tlight[I(nx,ny,nzz)];if(tl)sh=Math.min(1.25,Math.max(sh,f.s*(.72+tl*.08)))}
       pushQuad(a,f.c.map(c=>[x+c[0],y+c[1],z+c[2]]),b.t[f.k],sh);
     }
   }
@@ -592,7 +635,9 @@ function buildChunk(ch){
   ch.n=a.length/6;ch.dirty=false;
 }
 function setBlock(x,y,z,id){
+  const old=world[I(x,y,z)];
   world[I(x,y,z)]=id;calcTop(x,z);
+  if(id===14||old===14){computeTorchLight();for(const ch of chunks)if(Math.abs(ch.cx*CS+8-x)<16+8&&Math.abs(ch.cz*CS+8-z)<16+8)ch.dirty=true}
   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const xx=x+dx,zz=z+dz;if(xx>=0&&zz>=0&&xx<SX&&zz<SZ)chunkAt(xx,zz).dirty=true}
 }
 const dynBuf=gl.createBuffer(),lineBuf=gl.createBuffer();
@@ -1299,12 +1344,14 @@ function buildWorld(){
   world.fill(0);generate();
   buildVillage(SX>>1,SZ>>1);buildCave();spawnVillagers();
   spawn={x:village.x+.5,y:village.y+1,z:village.z+3.5};
+  computeTorchLight();
 }
 async function loadEdits(){
   const list=await rpc('wuerfelwelt_world_edits','{}');
   for(const [x,y,z,id] of list)if(x>=0&&x<SX&&z>=0&&z<SZ&&y>=0&&y<SY&&id>=0&&id<BLOCK.length)world[I(x,y,z)]=id;
   for(let x=0;x<SX;x++)for(let z=0;z<SZ;z++)calcTop(x,z);
   for(const ch of chunks)ch.dirty=true;
+  computeTorchLight();
   worldReady=true;
 }
 function netBlock(x,y,z,id){

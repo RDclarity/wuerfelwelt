@@ -22,7 +22,7 @@ set search_path = ''
 as $$
 begin
   if p_x < 0 or p_x >= 96 or p_z < 0 or p_z >= 96 or p_y < 1 or p_y >= 48
-     or p_id < 0 or p_id > 13 or p_id = 11 then
+     or p_id < 0 or p_id > 14 or p_id = 11 then
     return false;
   end if;
   insert into wuerfelwelt.world_edits (x, y, z, id) values (p_x, p_y, p_z, p_id)
