@@ -63,6 +63,24 @@
   .box input{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px 12px;font-size:16px;background:#1b1b1b;color:#fff;border:2px solid #555;outline:none;user-select:text;-webkit-user-select:text}
   .box input:focus{border-color:#7fd35a}
   #acctBtn{background:#3f6d2e}
+  #mpBtn{background:#2e4f7a}
+  /* Mehrspieler + Chat */
+  #roomTag{position:fixed;right:12px;top:12px;color:#fff;font-size:13px;background:rgba(20,40,80,.6);padding:5px 10px;border-radius:6px;display:none;pointer-events:none;text-shadow:0 1px 2px #000}
+  body.touch #roomTag{top:auto;bottom:calc(166px + env(safe-area-inset-bottom));right:12px}
+  #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .ntag{position:absolute;transform:translate(-50%,-100%);color:#fff;font-size:13px;font-weight:700;background:rgba(0,0,0,.5);padding:2px 7px;border-radius:5px;white-space:nowrap}
+  #chat{position:fixed;left:12px;bottom:110px;width:min(360px,60vw);display:none;pointer-events:none}
+  body.touch #chat{bottom:auto;top:calc(110px + env(safe-area-inset-top))}
+  #chatLog div{color:#fff;font-size:14px;background:rgba(0,0,0,.45);padding:3px 8px;margin-top:3px;border-radius:4px;text-shadow:0 1px 1px #000;transition:opacity 1s;word-wrap:break-word}
+  #chatLog div.old{opacity:0}
+  #chat.open #chatLog div.old{opacity:1}
+  #chatIn{display:none;width:100%;box-sizing:border-box;margin-top:5px;padding:8px 10px;font-size:16px;background:rgba(0,0,0,.75);color:#fff;border:2px solid #7fd35a;pointer-events:auto;user-select:text;-webkit-user-select:text}
+  #chat.open #chatIn{display:block}
+  #chatPop{position:fixed;left:50%;top:14%;transform:translate(-50%,-20px);max-width:80vw;background:#fffbe6;color:#222;border:3px solid #e8b820;border-radius:14px;padding:10px 18px;font-size:19px;box-shadow:0 6px 20px rgba(0,0,0,.4);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:50}
+  #chatPop.show{opacity:1;transform:translate(-50%,0)}
+  #chatPop b{color:#2e6fd0}
+  #tChat{right:calc(130px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));display:none}
+  body.inroom #tChat{display:flex}
   #recipes{max-height:58vh;overflow:auto;-webkit-overflow-scrolling:touch}
   .box h1{margin:0 0 12px;font-size:38px;color:#7fd35a;text-shadow:3px 3px 0 #1d3d12;letter-spacing:2px}
   .box p{line-height:1.5;margin:8px 0;color:#ccc}
@@ -97,6 +115,7 @@
   <div class="tbtn" id="tUse">🧱</div>
   <div class="tbtn small" id="tCraft">🛠️</div>
   <div class="tbtn small" id="tPause">⏸</div>
+  <div class="tbtn small" id="tChat">💬</div>
 </div>
 
 <div class="ov" id="menu"><div class="box">
@@ -114,10 +133,23 @@
     <tr><td>E</td><td>Herstellen</td></tr>
   </table>
   <p style="font-size:13px;color:#999">Tipp: Fang mit einem Baum an. Holz → Bretter → Stöcke → Spitzhacke.</p>
-  <button id="startBtn">Spielen</button> <button id="newBtn" style="display:none">Neue Welt</button> <button id="codeBtn">Spielcode eingeben</button><br><button id="acctBtn">👤 Anmelden / Konto anlegen</button>
+  <button id="startBtn">Spielen</button> <button id="newBtn" style="display:none">Neue Welt</button> <button id="codeBtn">Spielcode eingeben</button><br><button id="acctBtn">👤 Anmelden / Konto anlegen</button> <button id="mpBtn">👥 Mit Freunden spielen</button>
   <p id="saveInfo" style="font-size:12px;color:#888"></p>
   <p class="cloudInfo" style="font-size:12px;color:#8fc8ff"></p>
 </div></div>
+<div id="tags"></div>
+<div id="roomTag"></div>
+<div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="120" placeholder="Nachricht … (Enter = senden, Esc = zu)" autocomplete="off"></div>
+<div id="chatPop"></div>
+<div class="ov hidden" id="mp"><div class="box"><h1 style="font-size:28px">👥 Mit Freunden spielen</h1>
+  <p>Spielt zusammen in einer Welt, seht euch als Mäuse 🐭 und schreibt euch im Chat.</p>
+  <input id="mpName" placeholder="Dein Name" maxlength="16" autocomplete="off">
+  <button id="mpHost">🏠 Neuen Raum öffnen</button>
+  <p style="margin-top:14px">… oder den Raum-Code von deinem Freund eingeben:</p>
+  <input id="mpCode" placeholder="z.B. K7QM2" maxlength="5" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
+  <button id="mpJoin">🚪 Beitreten</button>
+  <p id="mpMsg" style="color:#ffd76a;min-height:18px"></p>
+  <button id="mpClose">Zurück</button></div></div>
 <div class="ov hidden" id="acct"><div class="box"><h1 style="font-size:28px">👤 Konto</h1>
   <div id="acctForm"><p>Mit einem Konto spielst du überall weiter – auf jedem Handy und Computer.<br>Du brauchst nur einen Namen und ein Passwort.</p>
     <input id="acName" placeholder="Dein Name" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
@@ -127,7 +159,7 @@
   <div id="acctIn" style="display:none"><p>Du bist angemeldet als <b id="acWho"></b>.<br>Dein Spiel wird automatisch in deinem Konto gespeichert.</p><button id="acOut">Abmelden</button></div>
   <br><button id="acClose">Zurück</button></div></div>
 
-<div class="ov hidden" id="pause"><div class="box"><h1 style="font-size:28px">Pause</h1><p id="pauseInfo" style="font-size:14px;color:#9c9"></p><p class="cloudInfo" style="font-size:12px;color:#8fc8ff"></p><button id="resumeBtn">Weiterspielen</button></div></div>
+<div class="ov hidden" id="pause"><div class="box"><h1 style="font-size:28px">Pause</h1><p id="pauseInfo" style="font-size:14px;color:#9c9"></p><p class="cloudInfo" style="font-size:12px;color:#8fc8ff"></p><button id="resumeBtn">Weiterspielen</button> <button id="leaveBtn" style="display:none">Raum verlassen</button></div></div>
 <div class="ov hidden" id="dead"><div class="box"><h1 style="color:#e05050;text-shadow:3px 3px 0 #400">Du bist gestorben!</h1><p id="deadTxt"></p><button id="respawnBtn">Wiederbeleben</button></div></div>
 <div class="ov hidden" id="craft"><div class="box"><h1 style="font-size:28px">Herstellen</h1><div id="recipes"></div><button id="craftClose">Schließen (E)</button></div></div>
 
@@ -714,6 +746,7 @@ $('craftClose').onclick=closeCraft;
 cv.addEventListener('click',()=>{if(state==='play'&&!locked()&&!noLock)lock()});
 document.addEventListener('pointerlockchange',()=>{
   if(locked())everLocked=true;
+  else if(chatting)return;
   else if(state==='play')pauseGame();
 });
 addEventListener('beforeunload',()=>{if(state!=='menu')saveGame(true,true)});
@@ -749,6 +782,8 @@ function craft(i){
 
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
+  if(chatting){if(k==='escape')closeChat();return}
+  if(state==='play'&&net&&(k==='t'||k==='enter')){e.preventDefault();openChat();return}
   if(k==='e'){if(state==='play')openCraft();else if(state==='craft')closeCraft();return}
   if(state==='craft'&&k==='escape'){closeCraft();return}
   if(state==='play'&&k==='escape'&&noLock){pauseGame();return}
@@ -869,7 +904,7 @@ function use(){
   if(x<0||z<0||x>=SX||z>=SZ||y<0||y>=SY||get(x,y,z))return;
   const inter=e=>x+1>e.x-e.w&&x<e.x+e.w&&y+1>e.y&&y<e.y+e.h&&z+1>e.z-e.w&&z<e.z+e.w;
   if(inter(P)||mobs.some(inter)||villagers.some(inter))return;
-  setBlock(x,y,z,it.block);take(id);noise(.08,.06,1200);
+  setBlock(x,y,z,it.block);netBlock(x,y,z,it.block);take(id);noise(.08,.06,1200);
 }
 
 function update(dt){
@@ -910,7 +945,7 @@ function update(dt){
         breakP+=dt*speed/b.h;breaking=true;
         if(Math.random()<dt*6)noise(.05,.04,600);
         if(breakP>=1){
-          const id=get(h.x,h.y,h.z);setBlock(h.x,h.y,h.z,0);breakP=0;breakTarget=null;noise(.15,.1,900);
+          const id=get(h.x,h.y,h.z);setBlock(h.x,h.y,h.z,0);netBlock(h.x,h.y,h.z,0);breakP=0;breakTarget=null;noise(.15,.1,900);
           if(BLOCK[id].drop)add(BLOCK[id].drop);
           if(id===5&&Math.random()<.1){add('apple');toast('Ein Apfel!')}
         }
@@ -1025,6 +1060,14 @@ function mobQuads(){
     }
   }
   for(const v of villagers)fig(v,16,17,18,false);
+  for(const r of remotes.values()){                       // Mitspieler: aufrecht stehende Maus
+    const walk=r.moving?Math.sin(now*10)*.07:0;
+    boxQ(r,.08,0,.5,.08,27,27,27,false,-.12,walk);boxQ(r,.08,0,.5,.08,27,27,27,false,.12,-walk);
+    boxQ(r,.24,.5,1.15,.18,27,27,27,false);
+    boxQ(r,.27,1.15,1.62,.25,28,27,27,false);
+    boxQ(r,.15,1.5,1.9,.03,29,27,27,false,-.22,0,.02);boxQ(r,.15,1.5,1.9,.03,29,27,27,false,.22,0,.02);
+    boxQ(r,.025,.55,.6,.35,29,29,29,false,0,0,-.5);
+  }
   // Pfeile: Spitze aus Stein, Schaft aus Holz
   for(const ar of arrows){
     const l=Math.hypot(ar.vx,ar.vy,ar.vz)||1,dx=ar.vx/l,dy=ar.vy/l,dz=ar.vz/l;
@@ -1042,7 +1085,7 @@ function render(){
   gl.clearColor(sky[0],sky[1],sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const e=eye(),d=look();
   const proj=persp(1.25,W/H,.05,200),view=lookAt(e,[e[0]+d[0],e[1]+d[1],e[2]+d[2]]);
-  const mvp=mul(proj,view);
+  const mvp=mul(proj,view);lastMVP=mvp;
 
   let built=0;for(const ch of chunks)if(ch.dirty&&built<4){buildChunk(ch);built++}
 
@@ -1051,7 +1094,7 @@ function render(){
   gl.bindTexture(gl.TEXTURE_2D,tex);
   for(const ch of chunks){if(!ch.n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,ch.buf);bindAttribs();gl.drawArrays(gl.TRIANGLES,0,ch.n)}
 
-  if(mobs.length||villagers.length||arrows.length){
+  if(mobs.length||villagers.length||arrows.length||remotes.size){
     const mq=mobQuads();gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mq),gl.DYNAMIC_DRAW);bindAttribs();
     gl.uniform1f(U.light,Math.max(light,.45));gl.drawArrays(gl.TRIANGLES,0,mq.length/6);
   }
@@ -1083,6 +1126,7 @@ function buildSave(){
 }
 // Speichert auf dem Gerät (sofort) und online (höchstens einmal pro Minute, außer force)
 function saveGame(silent,forceCloud){
+  if(net&&!net.host)return true;     // Gast in fremder Welt: eigener Spielstand bleibt unberührt
   const data=buildSave();let ok=false;
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));ok=true}catch(e){}
   cloudSave(data,forceCloud);
@@ -1228,6 +1272,154 @@ $('acOut').onclick=()=>{
   $('acct').classList.add('hidden');
 };
 
+// ================= Mehrspieler & Chat (Supabase Realtime) =================
+let net=null,chatting=false,lastMVP=null,sbClient=null;
+const remotes=new Map();
+const myId=Math.random().toString(36).slice(2,10);
+const ROOM_ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const roomKey=c=>'WWRAUM00000'+c;           // Speicherplatz für die Welt des Raums (16 Zeichen)
+async function getSb(){
+  if(sbClient)return sbClient;
+  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
+  sbClient=createClient('https://npifvapebyopmepftmac.supabase.co',SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  return sbClient;
+}
+function myName(){return ($('mpName').value.trim()||acctName||'Spieler').slice(0,16)}
+async function roomSnapshot(){
+  if(!net||!net.host)return;
+  try{await rpc('wuerfelwelt_save',JSON.stringify({p_code:roomKey(net.room),p_data:buildSave()}))}catch(e){}
+}
+async function connectRoom(room,host){
+  const sb=await getSb();
+  const ch=sb.channel('wuerfelwelt-'+room,{config:{broadcast:{self:false},presence:{key:myId}}});
+  net={room,host,ch,name:myName(),sendT:0,last:''};
+  ch.on('broadcast',{event:'pos'},({payload:p})=>{
+      if(!p||p.id===myId)return;
+      let r=remotes.get(p.id);
+      if(!r){r={id:p.id,x:p.x,y:p.y,z:p.z,yaw:p.yaw,name:p.n};remotes.set(p.id,r)}
+      r.tx=p.x;r.ty=p.y;r.tz=p.z;r.yaw=p.yaw;r.name=p.n;r.seen=performance.now();
+    })
+    .on('broadcast',{event:'block'},({payload:b})=>{if(b&&b.x>=0&&b.x<SX&&b.z>=0&&b.z<SZ&&b.y>=0&&b.y<SY)setBlock(b.x,b.y,b.z,b.id)})
+    .on('broadcast',{event:'chat'},({payload:c})=>{if(c)showChat(c.n,c.t,true)})
+    .on('presence',{event:'join'},({newPresences})=>{for(const pr of newPresences||[])if(pr.name&&pr.id!==myId)showChat('🐭',pr.name+' ist da!',false)})
+    .on('presence',{event:'leave'},({leftPresences})=>{for(const pr of leftPresences||[]){remotes.delete(pr.id);if(pr.name)showChat('🐭',pr.name+' ist gegangen.',false)}})
+    .on('presence',{event:'sync'},()=>updateRoomTag());
+  await new Promise((res,rej)=>{
+    const to=setTimeout(()=>rej(new Error('timeout')),10000);
+    ch.subscribe(async st=>{
+      if(st==='SUBSCRIBED'){clearTimeout(to);await ch.track({id:myId,name:net.name});res()}
+      else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(to);rej(new Error(st))}
+    });
+  });
+  document.body.classList.add('inroom');$('chat').style.display='block';$('leaveBtn').style.display='';
+  updateRoomTag();
+}
+function updateRoomTag(){
+  if(!net){$('roomTag').style.display='none';return}
+  const n=Object.keys(net.ch.presenceState?net.ch.presenceState():{}).length||1;
+  $('roomTag').style.display='block';
+  $('roomTag').textContent=`👥 Raum ${net.room} · ${n} ${n===1?'Spieler':'Spieler'}`;
+}
+function netBlock(x,y,z,id){if(net)net.ch.send({type:'broadcast',event:'block',payload:{x,y,z,id}})}
+function netTick(dt){
+  if(!net)return;
+  net.sendT-=dt;
+  if(net.sendT<=0){
+    net.sendT=.1;
+    const msg=[P.x.toFixed(2),P.y.toFixed(2),P.z.toFixed(2),P.yaw.toFixed(2)].join();
+    if(msg!==net.last||net.idle>2){net.last=msg;net.idle=0;
+      net.ch.send({type:'broadcast',event:'pos',payload:{id:myId,n:net.name,x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),yaw:+P.yaw.toFixed(2)}})}
+    else net.idle=(net.idle||0)+.1;
+  }
+  // Mitspieler weich bewegen + Namensschilder
+  const nowMs=performance.now();
+  for(const r of remotes.values()){
+    if(nowMs-r.seen>15000){remotes.delete(r.id);continue}
+    const k=Math.min(1,dt*10),ox=r.x,oz=r.z;
+    r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k;r.z+=(r.tz-r.z)*k;
+    r.moving=Math.hypot(r.x-ox,r.z-oz)>dt*.5;
+  }
+  let html='';
+  if(lastMVP)for(const r of remotes.values()){
+    const m=lastMVP,X=r.x,Y=r.y+2.15,Z=r.z;
+    const cx=m[0]*X+m[4]*Y+m[8]*Z+m[12],cy=m[1]*X+m[5]*Y+m[9]*Z+m[13],cw=m[3]*X+m[7]*Y+m[11]*Z+m[15];
+    if(cw<=.1)continue;
+    const sx=(cx/cw*.5+.5)*innerWidth,sy=(1-(cy/cw*.5+.5))*innerHeight;
+    if(sx<-50||sx>innerWidth+50||sy<-20||sy>innerHeight+20)continue;
+    html+=`<div class="ntag" style="left:${sx|0}px;top:${sy|0}px">🐭 ${esc(r.name||'?')}</div>`;
+  }
+  $('tags').innerHTML=html;
+}
+// ---- Chat ----
+let popT;
+function showChat(name,text,popup){
+  const d=document.createElement('div');d.innerHTML=`<b>${esc(name)}:</b> ${esc(text)}`;
+  $('chatLog').appendChild(d);while($('chatLog').children.length>8)$('chatLog').firstChild.remove();
+  setTimeout(()=>d.classList.add('old'),12000);
+  if(popup){
+    $('chatPop').innerHTML=`💬 <b>${esc(name)}</b>: ${esc(text)}`;$('chatPop').classList.add('show');
+    clearTimeout(popT);popT=setTimeout(()=>$('chatPop').classList.remove('show'),6000);
+    snd(880,.12,'sine',.07,1320);setTimeout(()=>snd(1320,.15,'sine',.06,1760),120);
+  }
+}
+function openChat(){
+  if(!net)return;
+  chatting=true;clearKeys();$('chat').classList.add('open');
+  if(locked())document.exitPointerLock();
+  setTimeout(()=>$('chatIn').focus(),20);
+}
+function closeChat(){
+  chatting=false;$('chat').classList.remove('open');$('chatIn').blur();$('chatIn').value='';
+  if(state==='play')lock();
+}
+$('chatIn').addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.key==='Enter'){
+    const t=$('chatIn').value.trim();
+    if(t&&net){net.ch.send({type:'broadcast',event:'chat',payload:{n:net.name,t}});showChat(net.name+' (du)',t,false)}
+    closeChat();
+  }else if(e.key==='Escape')closeChat();
+});
+$('tChat').addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='play')return;chatting?closeChat():openChat()});
+// ---- Raum öffnen / beitreten / verlassen ----
+$('mpBtn').onclick=()=>{$('mpMsg').textContent='';if(!$('mpName').value)$('mpName').value=acctName||'';$('mp').classList.remove('hidden')};
+$('mpClose').onclick=()=>$('mp').classList.add('hidden');
+$('mpHost').onclick=async()=>{
+  if(!$('mpName').value.trim()){$('mpMsg').textContent='Schreib zuerst deinen Namen hin.';return}
+  $('mpMsg').textContent='Raum wird geöffnet …';
+  const a=new Uint8Array(5);crypto.getRandomValues(a);const room=Array.from(a,b=>ROOM_ALPH[b%ROOM_ALPH.length]).join('');
+  try{
+    await connectRoom(room,true);await roomSnapshot();
+    $('mp').classList.add('hidden');
+    $('saveInfo').innerHTML=`👥 Dein Raum ist offen! Sag deinem Freund den Code: <b style="font-size:22px;letter-spacing:3px;color:#ffd76a">${room}</b>`;
+    showChat('🐭',`Raum ${room} ist offen. Dein Freund gibt diesen Code bei „Mit Freunden spielen“ ein.`,false);
+  }catch(e){net=null;$('mpMsg').textContent='Das hat leider nicht geklappt. Bist du im Internet?'}
+};
+$('mpJoin').onclick=async()=>{
+  const room=$('mpCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!$('mpName').value.trim()){$('mpMsg').textContent='Schreib zuerst deinen Namen hin.';return}
+  if(room.length!==5){$('mpMsg').textContent='Der Raum-Code hat 5 Zeichen.';return}
+  $('mpMsg').textContent='Suche den Raum …';
+  try{
+    const d=await cloudLoad(roomKey(room));
+    if(!d){$('mpMsg').textContent='Diesen Raum gibt es nicht. Ist der Code richtig?';return}
+    saveGame(true,true);                       // eigene Welt vorher sichern
+    await connectRoom(room,false);
+    const t=applySave(d);if(t)afterLoad(t);
+    $('mp').classList.add('hidden');
+    $('saveInfo').innerHTML=`👥 Du bist im Raum <b>${room}</b> – drück auf „Weiterspielen“!`;
+  }catch(e){net=null;$('mpMsg').textContent='Das hat leider nicht geklappt. Bist du im Internet?'}
+};
+$('leaveBtn').onclick=async()=>{
+  if(!net)return;
+  const wasHost=net.host;
+  try{await net.ch.untrack();await sbClient.removeChannel(net.ch)}catch(e){}
+  net=null;remotes.clear();$('tags').innerHTML='';
+  if(!wasHost){location.reload();return}      // Gast: zurück in die eigene Welt
+  document.body.classList.remove('inroom');$('chat').style.display='none';$('leaveBtn').style.display='none';updateRoomTag();
+  $('pause').classList.add('hidden');state='play';lock();
+};
+
 $('codeBtn').onclick=async()=>{
   const inp=prompt('Gib deinen Spielcode ein (z.B. ABCD-EFGH-JKLM-NPQR):');
   if(!inp)return;
@@ -1247,7 +1439,8 @@ $('codeBtn').onclick=async()=>{
 let last=performance.now(),saveT=0;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(state==='play'){update(dt);saveT+=dt;if(saveT>30){saveT=0;saveGame(true)}}
+  if(state==='play'){update(dt);saveT+=dt;if(saveT>30){saveT=0;saveGame(true);if(net&&net.host)roomSnapshot()}}
+  netTick(dt);
   render();
   requestAnimationFrame(loop);
 }
