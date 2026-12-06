@@ -32,6 +32,12 @@
   body.touch #hearts{font-size:13px}
   body.touch #held{font-size:12px;height:15px;margin-bottom:2px}
   body.touch #toast{top:34%;font-size:17px;width:80vw}
+  #handItem{position:fixed;right:9%;bottom:-18px;width:190px;height:190px;image-rendering:pixelated;pointer-events:none;
+    transform:rotate(-18deg);transform-origin:90% 100%;transition:transform .12s ease-out;filter:drop-shadow(4px 6px 0 rgba(0,0,0,.35));display:none}
+  #handItem.block{width:110px;height:110px;bottom:10px;transform:rotate(-8deg)}
+  #handItem.swing{transform:rotate(-75deg) translate(-30px,-10px)}
+  body.touch #handItem{width:120px;height:120px;right:190px;bottom:-10px}
+  body.touch #handItem.block{width:72px;height:72px;bottom:8px}
   #rotHint{display:none;color:#ffd76a!important;font-size:14px}
   @media (orientation:portrait){body.touch #rotHint{display:block}}
   #cross{position:fixed;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;pointer-events:none}
@@ -79,6 +85,7 @@
 <div id="info"></div>
 <div id="toast"></div>
 <div id="hurt"></div>
+<img id="handItem" alt="">
 <div id="hud"><div id="hearts"></div><div id="held"></div><div id="hotbar"></div></div>
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
@@ -526,7 +533,19 @@ function renderHotbar(){
     h+=`<div class="slot${i===sel?' sel':''}" data-i="${i}"><i>${i+1}</i>${s?`<img src="${itemIcon(s.id)}">${ITEMS[s.id].tool?'':`<span>${s.c}</span>`}`:''}</div>`}
   $('hotbar').innerHTML=h;
   const id=held();$('held').textContent=id?ITEMS[id].n:'';
+  const hi=$('handItem');
+  if(id){hi.src=itemIcon(id);hi.classList.toggle('block',!!ITEMS[id].block);hi.style.display='block'}else hi.style.display='none';
 }
+// Gegenstand in die Hand nehmen
+function selectSlot(i){
+  if(i===sel)return;
+  sel=i;renderHotbar();
+  const id=held();
+  if(id)toast((ITEMS[id].dmg||ITEMS[id].bow?'⚔️ ':'')+'Du hältst jetzt: '+ITEMS[id].n);
+  snd(700,.05,'square',.02);
+}
+let swingT;
+function swing(){const hi=$('handItem');hi.classList.add('swing');clearTimeout(swingT);swingT=setTimeout(()=>hi.classList.remove('swing'),140)}
 function renderHearts(){
   let h='';for(let i=0;i<10;i++){const v=P.hp-i*2;h+=v>=2?'❤️':v===1?'💔':'🖤'}
   $('hearts').innerHTML=h;
@@ -685,7 +704,7 @@ addEventListener('keydown',e=>{
   if(state!=='play')return;
   keys[k]=true;
   if(k===' ')e.preventDefault();
-  if(k>='1'&&k<='9'){sel=+k-1;renderHotbar()}
+  if(k>='1'&&k<='9')selectSlot(+k-1)
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 addEventListener('mousemove',e=>{
@@ -694,11 +713,11 @@ addEventListener('mousemove',e=>{
 });
 cv.addEventListener('mousedown',e=>{
   if(isTouch||!control())return;
-  if(e.button===0){mouseDown=true;tryAttack()}
+  if(e.button===0){mouseDown=true;if(!tryAttack())swing()}
   if(e.button===2)use();
 });
 addEventListener('mouseup',e=>{if(e.button===0){mouseDown=false;breaking=false;breakP=0}});
-addEventListener('wheel',e=>{if(state!=='play')return;sel=(sel+(e.deltaY>0?1:8))%9;renderHotbar()},{passive:true});
+addEventListener('wheel',e=>{if(state!=='play')return;selectSlot((sel+(e.deltaY>0?1:8))%9)},{passive:true});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---- Handy: Joystick, Wischen zum Umschauen, Knöpfe ----
@@ -738,11 +757,11 @@ if(isTouch){
     b.addEventListener('pointerup',u);b.addEventListener('pointercancel',u);
   };
   btn('tJump',()=>keys[' ']=true,()=>keys[' ']=false);
-  btn('tMine',()=>{mouseDown=true;tryAttack()},()=>{mouseDown=false;breaking=false;breakP=0});
+  btn('tMine',()=>{mouseDown=true;if(!tryAttack())swing()},()=>{mouseDown=false;breaking=false;breakP=0});
   btn('tUse',()=>use());
   btn('tCraft',()=>openCraft());
   btn('tPause',()=>pauseGame());
-  $('hotbar').addEventListener('pointerdown',e=>{const s=e.target.closest('.slot');if(s&&state==='play'){sel=+s.dataset.i;renderHotbar()}});
+  $('hotbar').addEventListener('pointerdown',e=>{const s=e.target.closest('.slot');if(s&&state==='play')selectSlot(+s.dataset.i)});
   document.addEventListener('gesturestart',e=>e.preventDefault());
   document.addEventListener('contextmenu',e=>e.preventDefault());
 }
@@ -758,14 +777,14 @@ function targetMob(){
 function tryAttack(){
   if(P.atkT>0)return false;
   const m=targetMob();if(!m)return false;
-  P.atkT=(ITEMS[held()]||{}).cd||.45;hitMob(m);return true;
+  P.atkT=(ITEMS[held()]||{}).cd||.45;swing();hitMob(m);return true;
 }
 // ---- Pfeil & Bogen ----
 let arrows=[];
 function shoot(){
   if(P.atkT>0)return;
   if(count('arrow')<=0){toast('Keine Pfeile mehr! Herstellen mit E: 1 Stock + 1 Kies');return}
-  P.atkT=.5;
+  P.atkT=.5;swing();
   const e=eye(),d=look();
   arrows.push({x:e[0]+d[0]*.6,y:e[1]+d[1]*.6,z:e[2]+d[2]*.6,vx:d[0]*32,vy:d[1]*32+1,vz:d[2]*32,life:8,stuck:false,dead:false});
   take('arrow');snd(520,.15,'triangle',.05,180);
