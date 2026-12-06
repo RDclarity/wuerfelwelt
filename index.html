@@ -931,7 +931,13 @@ function update(dt){
     if(m.t==='eye'){                       // Hüpfauge bewegt sich nur in der Luft
       if(m.ground){spd=0;m.hopT-=dt;if(m.hopT<=0&&d>.7){m.vy=7;m.hopT=.35+Math.random()*.5;snd(300,.08,'sine',.03,500)}}
     }
-    m.vx=dx/d*spd+m.kx;m.vz=dz/d*spd+m.kz;
+    let ux=dx/d,uz=dz/d;
+    if(village){                           // Das Dorf ist sicher: Monster laufen nicht hinein
+      const vx=m.x-(village.x+.5),vz=m.z-(village.z+.5),vd=Math.hypot(vx,vz)||1;
+      const pIn=Math.hypot(P.x-village.x-.5,P.z-village.z-.5)<17;
+      if(vd<18||pIn&&vd<22){ux=vx/vd;uz=vz/vd;if(pIn)spd=Math.min(spd,1.2)}
+    }
+    m.vx=ux*spd+m.kx;m.vz=uz*spd+m.kz;
     const kd2=Math.pow(.01,dt);m.kx*=kd2;m.kz*=kd2;
     const res=physics(m,dt);
     if(res.hitH&&m.ground)m.vy=8.1;
