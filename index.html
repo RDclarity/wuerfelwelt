@@ -127,7 +127,7 @@ addEventListener('resize',resize);resize();
 
 const SX=96,SZ=96,SY=48,CS=16;
 const world=new Uint8Array(SX*SY*SZ);
-const top=new Int16Array(SX*SZ);
+const colTop=new Int16Array(SX*SZ);
 const I=(x,y,z)=>(y*SZ+z)*SX+x;
 function get(x,y,z){if(x<0||z<0||x>=SX||z>=SZ||y<0||y>=SY)return 0;return world[I(x,y,z)]}
 function solidAt(x,y,z){if(y<0)return true;if(x<0||z<0||x>=SX||z>=SZ)return true;if(y>=SY)return false;return world[I(x,y,z)]!==0}
@@ -273,7 +273,7 @@ function generate(){
   }
   for(let x=0;x<SX;x++)for(let z=0;z<SZ;z++)calcTop(x,z);
 }
-function calcTop(x,z){let y=SY-1;while(y>0&&!world[I(x,y,z)])y--;top[x*SZ+z]=y}
+function calcTop(x,z){let y=SY-1;while(y>0&&!world[I(x,y,z)])y--;colTop[x*SZ+z]=y}
 
 // ================= Dorf =================
 let village=null,villagers=[],villageNew=false,gifted=false,giftMsg='';
@@ -284,7 +284,7 @@ function giveWeapons(){
   gifted=true;
   if(got.length)giftMsg='🎁 Ein Dorfbewohner schenkt dir: '+got.join(', ')+'!';
 }
-function surf(x,z){let y=top[x*SZ+z];while(y>0&&[0,4,5].includes(world[I(x,y,z)]))y--;return y}
+function surf(x,z){let y=colTop[x*SZ+z];while(y>0&&[0,4,5].includes(world[I(x,y,z)]))y--;return y}
 function put(x,y,z,id){if(x>=0&&z>=0&&x<SX&&z<SZ&&y>=0&&y<SY)world[I(x,y,z)]=id}
 function buildVillage(vx,vz){
   const R2=14,hs=[];
@@ -440,7 +440,7 @@ function buildChunk(ch){
       const n=get(nx,ny,nzz);
       if(n&&!(BLOCK[n].tr&&n!==id))continue;
       let sh=f.s;
-      if(nx>=0&&nzz>=0&&nx<SX&&nzz<SZ&&ny<top[nx*SZ+nzz])sh*=.45;
+      if(nx>=0&&nzz>=0&&nx<SX&&nzz<SZ&&ny<colTop[nx*SZ+nzz])sh*=.45;
       pushQuad(a,f.c.map(c=>[x+c[0],y+c[1],z+c[2]]),b.t[f.k],sh);
     }
   }
@@ -564,7 +564,7 @@ function spawnMob(){
     const a=Math.random()*6.28,d=14+Math.random()*12;
     const x=Math.floor(P.x+Math.cos(a)*d),z=Math.floor(P.z+Math.sin(a)*d);
     if(x<1||z<1||x>=SX-1||z>=SZ-1)continue;
-    const y=top[x*SZ+z]+1;if(y>=SY-2)continue;
+    const y=colTop[x*SZ+z]+1;if(y>=SY-2)continue;
     if(world[I(x,y-1,z)]===5)continue;
     mobs.push({x:x+.5,y,z:z+.5,vx:0,vy:0,vz:0,kx:0,kz:0,w:.3,h:1.75,hp:8,yaw:0,ground:false,atk:0,flash:0,burn:3+Math.random()*8});
     return;
@@ -587,7 +587,7 @@ function findSpawn(){
   for(let r=0;r<40&&!best;r++)for(let t=0;t<16;t++){
     const x=Math.floor(SX/2+Math.cos(t/16*6.28)*r),z=Math.floor(SZ/2+Math.sin(t/16*6.28)*r);
     if(x<2||z<2||x>=SX-2||z>=SZ-2)continue;
-    const y=top[x*SZ+z];const b=world[I(x,y,z)];
+    const y=colTop[x*SZ+z];const b=world[I(x,y,z)];
     if(b===1||b===6||b===2){best={x:x+.5,y:y+1,z:z+.5};break}
   }
   return best||{x:SX/2,y:SY-2,z:SZ/2};
