@@ -10,6 +10,7 @@
 <title>Würfelwelt</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  *{touch-action:manipulation}
   canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
   /* ---- Handy-Steuerung ---- */
   #touch{position:fixed;inset:0;pointer-events:none;display:none}
@@ -62,8 +63,8 @@
   .box{background:#2b2b2b;border:3px solid #111;outline:2px solid #6b6b6b;padding:26px 34px;color:#ddd;text-align:center;max-width:min(560px,94vw);max-height:90vh;overflow:auto;box-sizing:border-box}
   .box input{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px 12px;font-size:16px;background:#1b1b1b;color:#fff;border:2px solid #555;outline:none;user-select:text;-webkit-user-select:text}
   .box input:focus{border-color:#7fd35a}
-  #acctBtn{background:#3f6d2e}
-  #mpBtn{background:#2e4f7a}
+  #acReg{background:#3f6d2e}
+  details{margin-top:12px;color:#aaa;font-size:13px}summary{cursor:pointer}
   /* Englisch-Lektion */
   #lesson .box{border-color:#1d3d7a;outline-color:#6d8fd0}
   .lq{font-size:22px;color:#fff;margin:6px 0 14px}
@@ -134,9 +135,22 @@
 
 <div class="ov" id="menu"><div class="box">
   <h1>WÜRFELWELT</h1>
-  <p>Baue ab, baue auf, stelle Werkzeuge her – und kämpfe gegen Pilzlinge, Hüpfaugen und Schwebegeister.</p>
+  <p>Eine große Welt für alle! Melde dich an – dann bist du sofort mit allen anderen Spielern drin. 🦖🐭</p>
   <p id="rotHint">📱 Tipp: Dreh dein Handy quer – dann ist mehr Platz!</p>
-  <table id="ctrlTable">
+  <p style="margin:8px 0 4px">Als was willst du spielen?</p>
+  <div class="opts" style="margin-bottom:6px"><button id="avMouse">🐭 Maus</button><button id="avDino">🦖 Dino</button></div>
+  <div id="loginForm">
+    <input id="acName" placeholder="Dein Name" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <input id="acPass" type="password" placeholder="Passwort (mindestens 4 Zeichen)" maxlength="72" autocomplete="current-password">
+    <p id="acMsg" style="color:#ff9a8a;min-height:18px"></p>
+    <button id="acLogin">Anmelden</button> <button id="acReg">Neues Konto anlegen</button>
+  </div>
+  <div id="loggedIn" style="display:none">
+    <p style="font-size:18px;color:#fff">👋 Hallo <b id="acWho"></b>!</p>
+    <button id="startBtn">▶ Los geht's!</button> <button id="acOut">Abmelden</button>
+  </div>
+  <p id="worldInfo" style="font-size:13px;color:#8fc8ff"></p>
+  <details><summary>Steuerung anzeigen</summary><table id="ctrlTable">
     <tr><td>WASD</td><td>Laufen</td></tr>
     <tr><td>Leertaste</td><td>Springen</td></tr>
     <tr><td>Shift</td><td>Rennen</td></tr>
@@ -145,38 +159,14 @@
     <tr><td>Rechtsklick</td><td>Block setzen / Apfel essen</td></tr>
     <tr><td>1–9 / Mausrad</td><td>Gegenstand wählen</td></tr>
     <tr><td>E</td><td>Herstellen</td></tr>
-  </table>
-  <p style="font-size:13px;color:#999">Tipp: Fang mit einem Baum an. Holz → Bretter → Stöcke → Spitzhacke.</p>
-  <button id="startBtn">Spielen</button> <button id="newBtn" style="display:none">Neue Welt</button> <button id="codeBtn">Spielcode eingeben</button><br><button id="acctBtn">👤 Anmelden / Konto anlegen</button> <button id="mpBtn">👥 Mit Freunden spielen</button>
-  <p id="saveInfo" style="font-size:12px;color:#888"></p>
-  <p class="cloudInfo" style="font-size:12px;color:#8fc8ff"></p>
+  </table></details>
 </div></div>
 <div id="tags"></div>
 <div id="roomTag"></div>
 <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="120" placeholder="Nachricht … (Enter = senden, Esc = zu)" autocomplete="off"></div>
 <div id="chatPop"></div>
 <div class="ov hidden" id="lesson"><div class="box" id="lessonBox"></div></div>
-<div class="ov hidden" id="mp"><div class="box"><h1 style="font-size:28px">👥 Mit Freunden spielen</h1>
-  <p>Spielt zusammen in einer Welt, seht euch als Mäuse 🐭 und schreibt euch im Chat.</p>
-  <input id="mpName" placeholder="Dein Name" maxlength="16" autocomplete="off">
-  <p style="margin:6px 0">Als was willst du mitspielen?</p>
-  <div class="opts" style="margin-bottom:8px"><button id="avMouse" class="pick">🐭 Maus</button><button id="avDino">🦖 Dino</button></div>
-  <button id="mpHost">🏠 Neuen Raum öffnen</button>
-  <p style="margin-top:14px">… oder den Raum-Code von deinem Freund eingeben:</p>
-  <input id="mpCode" placeholder="z.B. K7QM2" maxlength="5" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px;text-align:center">
-  <button id="mpJoin">🚪 Beitreten</button>
-  <p id="mpMsg" style="color:#ffd76a;min-height:18px"></p>
-  <button id="mpClose">Zurück</button></div></div>
-<div class="ov hidden" id="acct"><div class="box"><h1 style="font-size:28px">👤 Konto</h1>
-  <div id="acctForm"><p>Mit einem Konto spielst du überall weiter – auf jedem Handy und Computer.<br>Du brauchst nur einen Namen und ein Passwort.</p>
-    <input id="acName" placeholder="Dein Name" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
-    <input id="acPass" type="password" placeholder="Passwort (mindestens 4 Zeichen)" maxlength="72" autocomplete="current-password">
-    <p id="acMsg" style="color:#ff9a8a;min-height:18px"></p>
-    <button id="acLogin">Anmelden</button> <button id="acReg">Konto anlegen</button></div>
-  <div id="acctIn" style="display:none"><p>Du bist angemeldet als <b id="acWho"></b>.<br>Dein Spiel wird automatisch in deinem Konto gespeichert.</p><button id="acOut">Abmelden</button></div>
-  <br><button id="acClose">Zurück</button></div></div>
-
-<div class="ov hidden" id="pause"><div class="box"><h1 style="font-size:28px">Pause</h1><p id="pauseInfo" style="font-size:14px;color:#9c9"></p><p class="cloudInfo" style="font-size:12px;color:#8fc8ff"></p><button id="resumeBtn">Weiterspielen</button> <button id="leaveBtn" style="display:none">Raum verlassen</button></div></div>
+<div class="ov hidden" id="pause"><div class="box"><h1 style="font-size:28px">Pause</h1><p id="pauseInfo" style="font-size:14px;color:#9c9"></p><button id="resumeBtn">Weiterspielen</button></div></div>
 <div class="ov hidden" id="dead"><div class="box"><h1 style="color:#e05050;text-shadow:3px 3px 0 #400">Du bist gestorben!</h1><p id="deadTxt"></p><button id="respawnBtn">Wiederbeleben</button></div></div>
 <div class="ov hidden" id="craft"><div class="box"><h1 style="font-size:28px">Herstellen</h1><div id="recipes"></div><button id="craftClose">Schließen (E)</button></div></div>
 
@@ -788,11 +778,10 @@ function startPlaying(){
     try{const fs=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
       if(fs&&fs.then)fs.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})).catch(()=>{})}catch(e){}
   }
-  if(villageNew){villageNew=false;toast('Ein Dorf ist entstanden! Folge dem Pfeil oben links.')}else toast('Tag '+days);
+  toast(`Willkommen in der Würfelwelt, ${acctName}!`);
   if(giftMsg){const m=giftMsg;giftMsg='';setTimeout(()=>toast(m),2800)}
 }
 $('startBtn').onclick=startPlaying;
-$('newBtn').onclick=()=>{if(confirm('Deine gespeicherte Welt wird gelöscht und eine neue erschaffen. Sicher?')){newWorld();startPlaying()}};
 $('resumeBtn').onclick=()=>{$('pause').classList.add('hidden');state='play';lock()};
 $('respawnBtn').onclick=()=>{$('dead').classList.add('hidden');respawn();state='play';lock();saveGame(true)};
 $('craftClose').onclick=closeCraft;
@@ -1231,208 +1220,148 @@ function b64(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCo
 function unb64(str){const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 function rle(a){const o=[];for(let i=0;i<a.length;){const v=a[i];let n=1;while(n<255&&i+n<a.length&&a[i+n]===v)n++;o.push(v,n);i+=n}return new Uint8Array(o)}
 function unrle(r,out){let p=0;for(let i=0;i+1<r.length;i+=2){if(p+r[i+1]>out.length)return -1;out.fill(r[i],p,p+r[i+1]);p+=r[i+1]}return p}
-function buildSave(){
-  return {v:1,world:b64(rle(world)),
-    P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,hp:P.hp},
-    spawn,inv,sel,dayT,days,kills,wasNight,village,gifted,english,dia:true,sb:starterGiven,time:Date.now()};
+function playerData(){
+  return {v:2,P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,hp:P.hp},inv,sel,kills,english,gifted,sb:starterGiven,time:Date.now()};
 }
-// Speichert auf dem Gerät (sofort) und online (höchstens einmal pro Minute, außer force)
+// Speichert die Sachen des Spielers (die Welt selbst wird Block für Block gespeichert)
 function saveGame(silent,forceCloud){
-  if(net&&!net.host)return true;     // Gast in fremder Welt: eigener Spielstand bleibt unberührt
-  const data=buildSave();let ok=false;
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));ok=true}catch(e){}
+  if(!acctCode)return false;
+  const data=playerData();
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(data))}catch(e){}
   cloudSave(data,forceCloud);
-  if(!silent)toast(ok?'Spiel gespeichert':'Speichern nicht möglich');
-  return ok||cloudState==='ok';
+  if(!silent)toast('Spiel gespeichert');
+  return true;
 }
 
-// ---------- Online-Speicher (Supabase) ----------
-const SB_RPC='https://npifvapebyopmepftmac.supabase.co/rest/v1/rpc/';
+// ---------- Supabase ----------
+const SB_URL='https://npifvapebyopmepftmac.supabase.co',SB_RPC=SB_URL+'/rest/v1/rpc/';
 const SB_KEY='sb_publishable_yfd-d8V7y5a4z3IsAUHetA_yfZtxaSO';
-const CODE_KEY='wuerfelwelt_code',ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newCode(){const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,b=>ALPH[b%32]).join('')}
-const fmtCode=c=>c.match(/.{4}/g).join('-');
-let cloudCode=null,cloudState='',lastCloud=0,cloudBusy=false;
-try{cloudCode=localStorage.getItem(CODE_KEY)}catch(e){}
-if(!cloudCode||!/^[A-Z0-9]{16}$/.test(cloudCode)){cloudCode=newCode();try{localStorage.setItem(CODE_KEY,cloudCode)}catch(e){}}
 async function rpc(fn,bodyStr,keepalive){
   const r=await fetch(SB_RPC+fn,{method:'POST',keepalive:!!keepalive,headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:bodyStr});
   if(!r.ok)throw new Error('HTTP '+r.status);
   return r.json();
 }
-function setCloud(s){
-  cloudState=s;
-  const t=s==='ok'?`☁️ Online gespeichert · Dein Spielcode: <b>${fmtCode(cloudCode)}</b><br>Damit spielst du auf Handy oder anderem Computer weiter.`
-         :s==='off'?'☁️ Gerade offline – dein Spiel ist nur auf diesem Gerät gespeichert.':'';
-  document.querySelectorAll('.cloudInfo').forEach(el=>el.innerHTML=t);
-}
+let lastCloud=0,cloudBusy=false;
 async function cloudSave(data,force){
   const now=Date.now();
-  if(cloudBusy||(!force&&now-lastCloud<60000))return;
+  if(!acctCode||cloudBusy||(!force&&now-lastCloud<30000))return;
   cloudBusy=true;lastCloud=now;
-  try{
-    const body=JSON.stringify({p_code:cloudCode,p_data:data||buildSave()});
-    await rpc('wuerfelwelt_save',body,body.length<60000);
-    setCloud('ok');
-  }catch(e){setCloud('off')}
+  try{const body=JSON.stringify({p_code:acctCode,p_data:data||playerData()});await rpc('wuerfelwelt_save',body,body.length<60000)}catch(e){}
   cloudBusy=false;
 }
-async function cloudLoad(code){return rpc('wuerfelwelt_load',JSON.stringify({p_code:code}))}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-function loadGame(){
-  try{
-    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
-    return applySave(JSON.parse(raw));
-  }catch(e){return false}
-}
-function applySave(d){
-  try{
-    if(!d||d.v!==1)return false;
-    const tmp=new Uint8Array(world.length);
-    if(unrle(unb64(d.world),tmp)!==world.length)return false;
-    world.set(tmp);
-    if(!d.dia){for(let i=0;i<world.length;i++)if(world[i]===3&&Math.floor(i/(SX*SZ))<13&&Math.random()<.006)world[i]=13}
-    for(let x=0;x<SX;x++)for(let z=0;z<SZ;z++)calcTop(x,z);
-    for(const ch of chunks)ch.dirty=true;
-    spawn=d.spawn;
-    Object.assign(P,d.P,{vx:0,vy:0,vz:0,kx:0,kz:0,hurtT:9});
-    if(!(P.hp>0)){P.hp=20;P.x=spawn.x;P.y=spawn.y;P.z=spawn.z}
-    inv=(d.inv||[]).filter(s=>ITEMS[s.id]);sel=d.sel||0;
-    dayT=d.dayT||0;days=d.days||1;kills=d.kills||0;wasNight=!!d.wasNight;mobs=[];
-    village=d.village||null;gifted=!!d.gifted;english=d.english||0;starterGiven=!!d.sb;
-    return d.time||true;
-  }catch(e){return false}
-}
-function newWorld(){
-  seed=Math.floor(Math.random()*1e9);
-  world.fill(0);generate();for(const ch of chunks)ch.dirty=true;
+// ================= Die eine gemeinsame Welt =================
+const WORLD_SEED=20261206,WORLD_RS=777;
+let worldReady=false;
+function buildWorld(){
+  seed=WORLD_SEED;rs=WORLD_RS;               // fester Startwert: bei allen Spielern genau dieselbe Grundwelt
+  world.fill(0);generate();
   buildVillage(SX>>1,SZ>>1);spawnVillagers();
   spawn={x:village.x+.5,y:village.y+1,z:village.z+3.5};
-  inv=[];sel=0;dayT=.03;days=1;kills=0;wasNight=false;mobs=[];
-  arrows=[];gifted=false;
-  starterGiven=false;respawn();add('apple',2);giveWeapons();giveStarterBlocks();renderHotbar();renderHearts();
-  saveGame(true);
+}
+async function loadEdits(){
+  const list=await rpc('wuerfelwelt_world_edits','{}');
+  for(const [x,y,z,id] of list)if(x>=0&&x<SX&&z>=0&&z<SZ&&y>=0&&y<SY&&id>=0&&id<BLOCK.length)world[I(x,y,z)]=id;
+  for(let x=0;x<SX;x++)for(let z=0;z<SZ;z++)calcTop(x,z);
+  for(const ch of chunks)ch.dirty=true;
+  worldReady=true;
+}
+function netBlock(x,y,z,id){
+  if(net)net.ch.send({type:'broadcast',event:'block',payload:{x,y,z,id}});
+  rpc('wuerfelwelt_world_edit',JSON.stringify({p_x:x,p_y:y,p_z:z,p_id:id})).catch(()=>{});
 }
 
-// ================= Start =================
-function afterLoad(loaded){
-  if(loaded&&!village){
-    // Alte gespeicherte Welt: Dorf in der Nähe dazubauen (nicht direkt beim Spieler, damit nichts Gebautes kaputtgeht)
-    const s=chooseVillageSite();buildVillage(s.x,s.z);villageNew=true;
-  }
-  spawnVillagers();arrows=[];
-  if(loaded&&!gifted)giveWeapons();
-  if(loaded&&!starterGiven)giveStarterBlocks();
-  if(loaded){
-    $('startBtn').textContent='Weiterspielen';$('newBtn').style.display='';
-    $('saveInfo').textContent=typeof loaded==='number'?'Gespeicherte Welt vom '+new Date(loaded).toLocaleString('de-DE'):'';
-  }else newWorld();
-  renderHotbar();renderHearts();
-}
-const loaded=loadGame();
-afterLoad(loaded);
-if(loaded)saveGame(true,true);
-
-// Online-Stand holen: Ist er neuer als der auf dem Gerät (z.B. vom Handy), wird er genommen.
-(async()=>{
-  try{
-    const d=await cloudLoad(cloudCode);setCloud('ok');
-    const localT=typeof loaded==='number'?loaded:0;
-    if(d&&d.v===1&&(d.time||0)>localT+2000&&state==='menu'){
-      const t=applySave(d);if(t){afterLoad(t);try{localStorage.setItem(SAVE_KEY,JSON.stringify(d))}catch(e){}$('saveInfo').textContent='☁️ Online-Spielstand geladen ('+new Date(d.time).toLocaleString('de-DE')+')'}
-    }else if(!d)saveGame(true,true);
-  }catch(e){setCloud('off')}
-})();
-
-// ---------- Konto (Name + Passwort) ----------
-const ACC_KEY='wuerfelwelt_konto';
-let acctName=null;try{acctName=localStorage.getItem(ACC_KEY)}catch(e){}
-const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function renderAcct(){
-  $('acctBtn').textContent=acctName?'👤 '+acctName:'👤 Anmelden / Konto anlegen';
-  $('acctForm').style.display=acctName?'none':'';$('acctIn').style.display=acctName?'':'none';
+// ---------- Konto ----------
+let acctName=null,acctCode=null;
+try{acctName=localStorage.getItem('wuerfelwelt_konto');acctCode=localStorage.getItem('wuerfelwelt_code')}catch(e){}
+if(!acctName||!acctCode||!/^[A-Z0-9]{16}$/.test(acctCode)){acctName=null;acctCode=null}
+function remember(){try{localStorage.setItem('wuerfelwelt_konto',acctName);localStorage.setItem('wuerfelwelt_code',acctCode)}catch(e){}}
+function renderMenu(){
+  $('loginForm').style.display=acctName?'none':'';$('loggedIn').style.display=acctName?'':'none';
   $('acWho').textContent=acctName||'';
+  $('startBtn').disabled=!worldReady;$('startBtn').textContent=worldReady?"▶ Los geht's!":'Welt wird geladen …';
 }
-renderAcct();
+function applyPlayer(d){
+  inv=(d.inv||[]).filter(s=>ITEMS[s.id]);sel=d.sel||0;kills=d.kills||0;english=d.english||0;gifted=!!d.gifted;starterGiven=!!d.sb;
+  if(d.v===2&&d.P&&d.P.hp>0)Object.assign(P,d.P,{vx:0,vy:0,vz:0,kx:0,kz:0,hurtT:9});else respawn();
+}
+async function enterWorld(){
+  $('acMsg').textContent='Einen Moment …';
+  let d=null;try{d=await rpc('wuerfelwelt_load',JSON.stringify({p_code:acctCode}))}catch(e){}
+  if(d)applyPlayer(d);else{inv=[];sel=0;kills=0;english=0;gifted=false;starterGiven=false;respawn();add('apple',2)}
+  if(!gifted)giveWeapons();if(!starterGiven)giveStarterBlocks();
+  if(collide(P))respawn();
+  renderHotbar();renderHearts();renderMenu();
+  saveGame(true,true);
+  connectWorld().catch(()=>showChat('⚠️','Gerade keine Verbindung zu den anderen Spielern.',false));
+}
 async function acctCall(fn,obj){try{return await rpc(fn,JSON.stringify(obj))}catch(e){return {error:'Keine Verbindung zum Internet.'}}}
-function setAcct(name){acctName=name;try{name?localStorage.setItem(ACC_KEY,name):localStorage.removeItem(ACC_KEY)}catch(e){}renderAcct()}
-$('acctBtn').onclick=()=>{$('acMsg').textContent='';renderAcct();$('acct').classList.remove('hidden');if(!acctName)setTimeout(()=>$('acName').focus(),50)};
-$('acClose').onclick=()=>$('acct').classList.add('hidden');
 $('acPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('acLogin').click()});
-$('acReg').onclick=async()=>{
-  const n=$('acName').value.trim(),pw=$('acPass').value;$('acMsg').textContent='Einen Moment …';
-  const r=await acctCall('wuerfelwelt_register',{p_name:n,p_pass:pw,p_code:cloudCode});
-  if(!r||r.error){$('acMsg').textContent=r?r.error:'Das hat nicht geklappt.';return}
-  setAcct(r.name);lastCloud=0;await cloudSave(null,true);
-  $('acct').classList.add('hidden');$('saveInfo').textContent=`✔ Konto „${r.name}“ angelegt! Deine Welt ist jetzt in deinem Konto.`;
-};
 $('acLogin').onclick=async()=>{
-  const n=$('acName').value.trim(),pw=$('acPass').value;$('acMsg').textContent='Einen Moment …';
-  const r=await acctCall('wuerfelwelt_login',{p_name:n,p_pass:pw});
+  $('acMsg').textContent='Einen Moment …';
+  const r=await acctCall('wuerfelwelt_login',{p_name:$('acName').value.trim(),p_pass:$('acPass').value});
   if(!r||r.error){$('acMsg').textContent=r?r.error:'Das hat nicht geklappt.';return}
-  cloudCode=r.code;try{localStorage.setItem(CODE_KEY,cloudCode)}catch(e){}
-  setAcct(r.name);
-  let d=null;try{d=await cloudLoad(r.code)}catch(e){}
-  if(d){const t=applySave(d);if(t){afterLoad(t);try{localStorage.setItem(SAVE_KEY,JSON.stringify(d))}catch(e){}}}
-  else saveGame(true,true);
-  setCloud('ok');$('acct').classList.add('hidden');$('saveInfo').textContent=`👋 Willkommen zurück, ${r.name}!`;
+  acctName=r.name;acctCode=r.code;remember();$('acPass').value='';await enterWorld();$('acMsg').textContent='';
+};
+$('acReg').onclick=async()=>{
+  $('acMsg').textContent='Einen Moment …';
+  const code=newCode();
+  const r=await acctCall('wuerfelwelt_register',{p_name:$('acName').value.trim(),p_pass:$('acPass').value,p_code:code});
+  if(!r||r.error){$('acMsg').textContent=r?r.error:'Das hat nicht geklappt.';return}
+  acctName=r.name;acctCode=code;remember();$('acPass').value='';await enterWorld();$('acMsg').textContent='';
 };
 $('acOut').onclick=()=>{
-  if(!confirm('Abmelden? Deine Welt bleibt sicher in deinem Konto gespeichert.'))return;
+  if(!confirm('Abmelden? Deine Sachen bleiben in deinem Konto gespeichert.'))return;
   saveGame(true,true);
-  setAcct(null);cloudCode=newCode();try{localStorage.setItem(CODE_KEY,cloudCode)}catch(e){}
-  newWorld();setCloud(cloudState);
-  $('startBtn').textContent='Spielen';$('saveInfo').textContent='Abgemeldet. Hier ist eine neue Welt.';
-  $('acct').classList.add('hidden');
+  try{localStorage.removeItem('wuerfelwelt_konto');localStorage.removeItem('wuerfelwelt_code');localStorage.removeItem(SAVE_KEY)}catch(e){}
+  setTimeout(()=>location.reload(),400);
 };
 
-// ================= Mehrspieler & Chat (Supabase Realtime) =================
+// ================= Mitspieler & Chat (Supabase Realtime) =================
 const myId=Math.random().toString(36).slice(2,10);
-const ROOM_ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const roomKey=c=>'WWRAUM00000'+c;           // Speicherplatz für die Welt des Raums (16 Zeichen)
 async function getSb(){
   if(sbClient)return sbClient;
   const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
-  sbClient=createClient('https://npifvapebyopmepftmac.supabase.co',SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  sbClient=createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
   return sbClient;
 }
-function myName(){return ($('mpName').value.trim()||acctName||'Spieler').slice(0,16)}
-async function roomSnapshot(){
-  if(!net||!net.host)return;
-  try{await rpc('wuerfelwelt_save',JSON.stringify({p_code:roomKey(net.room),p_data:buildSave()}))}catch(e){}
-}
-async function connectRoom(room,host){
+async function connectWorld(){
+  if(net)return;
   const sb=await getSb();
-  const ch=sb.channel('wuerfelwelt-'+room,{config:{broadcast:{self:false},presence:{key:myId}}});
-  net={room,host,ch,name:myName(),sendT:0,last:''};
+  const ch=sb.channel('wuerfelwelt-welt',{config:{broadcast:{self:false},presence:{key:myId}}});
+  net={ch,name:acctName,sendT:0,last:''};
   ch.on('broadcast',{event:'pos'},({payload:p})=>{
       if(!p||p.id===myId)return;
       let r=remotes.get(p.id);
       if(!r){r={id:p.id,x:p.x,y:p.y,z:p.z,yaw:p.yaw,name:p.n};remotes.set(p.id,r)}
       r.tx=p.x;r.ty=p.y;r.tz=p.z;r.yaw=p.yaw;r.name=p.n;r.av=p.a==='dino'?'dino':'mouse';r.seen=performance.now();
     })
-    .on('broadcast',{event:'block'},({payload:b})=>{if(b&&b.x>=0&&b.x<SX&&b.z>=0&&b.z<SZ&&b.y>=0&&b.y<SY)setBlock(b.x,b.y,b.z,b.id)})
+    .on('broadcast',{event:'block'},({payload:b})=>{if(b&&b.x>=0&&b.x<SX&&b.z>=0&&b.z<SZ&&b.y>=0&&b.y<SY&&b.id>=0&&b.id<BLOCK.length)setBlock(b.x,b.y,b.z,b.id)})
     .on('broadcast',{event:'chat'},({payload:c})=>{if(c)showChat(c.n,c.t,true)})
-    .on('presence',{event:'join'},({newPresences})=>{for(const pr of newPresences||[])if(pr.name&&pr.id!==myId)showChat('🐭',pr.name+' ist da!',false)})
-    .on('presence',{event:'leave'},({leftPresences})=>{for(const pr of leftPresences||[]){remotes.delete(pr.id);if(pr.name)showChat('🐭',pr.name+' ist gegangen.',false)}})
+    .on('presence',{event:'join'},({newPresences})=>{for(const pr of newPresences||[])if(pr.name&&pr.id!==myId)showChat(pr.a==='dino'?'🦖':'🐭',pr.name+' ist da!',false)})
+    .on('presence',{event:'leave'},({leftPresences})=>{for(const pr of leftPresences||[]){remotes.delete(pr.id);if(pr.name)showChat('👋',pr.name+' ist gegangen.',false)}})
     .on('presence',{event:'sync'},()=>updateRoomTag());
   await new Promise((res,rej)=>{
     const to=setTimeout(()=>rej(new Error('timeout')),10000);
     ch.subscribe(async st=>{
-      if(st==='SUBSCRIBED'){clearTimeout(to);await ch.track({id:myId,name:net.name});res()}
+      if(st==='SUBSCRIBED'){clearTimeout(to);await ch.track({id:myId,name:acctName,a:avatar});res()}
       else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(to);rej(new Error(st))}
     });
   });
-  document.body.classList.add('inroom');$('chat').style.display='block';$('leaveBtn').style.display='';
+  document.body.classList.add('inroom');$('chat').style.display='block';
   updateRoomTag();
+  loadEdits().catch(()=>{});                  // Änderungen von gerade eben nachholen
 }
 function updateRoomTag(){
   if(!net){$('roomTag').style.display='none';return}
   const n=Object.keys(net.ch.presenceState?net.ch.presenceState():{}).length||1;
   $('roomTag').style.display='block';
-  $('roomTag').textContent=`👥 Raum ${net.room} · ${n} ${n===1?'Spieler':'Spieler'}`;
+  $('roomTag').textContent=`🌍 ${n} Spieler online`;
+  $('worldInfo').textContent=`🌍 Gerade ${n===1?'bist nur du':n+' Spieler sind'} in der Welt.`;
 }
-function netBlock(x,y,z,id){if(net)net.ch.send({type:'broadcast',event:'block',payload:{x,y,z,id}})}
 function netTick(dt){
   if(!net)return;
   net.sendT-=dt;
@@ -1443,7 +1372,6 @@ function netTick(dt){
       net.ch.send({type:'broadcast',event:'pos',payload:{id:myId,n:net.name,a:avatar,x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),yaw:+P.yaw.toFixed(2)}})}
     else net.idle=(net.idle||0)+.1;
   }
-  // Mitspieler weich bewegen + Namensschilder
   const nowMs=performance.now();
   for(const r of remotes.values()){
     if(nowMs-r.seen>15000){remotes.delete(r.id);continue}
@@ -1458,7 +1386,7 @@ function netTick(dt){
     if(cw<=.1)continue;
     const sx=(cx/cw*.5+.5)*innerWidth,sy=(1-(cy/cw*.5+.5))*innerHeight;
     if(sx<-50||sx>innerWidth+50||sy<-20||sy>innerHeight+20)continue;
-    html+=`<div class="ntag" style="left:${sx|0}px;top:${sy|0}px">🐭 ${esc(r.name||'?')}</div>`;
+    html+=`<div class="ntag" style="left:${sx|0}px;top:${sy|0}px">${r.av==='dino'?'🦖':'🐭'} ${esc(r.name||'?')}</div>`;
   }
   $('tags').innerHTML=html;
 }
@@ -1493,49 +1421,33 @@ $('chatIn').addEventListener('keydown',e=>{
   }else if(e.key==='Escape')closeChat();
 });
 $('tChat').addEventListener('pointerdown',e=>{e.preventDefault();if(state!=='play')return;chatting?closeChat():openChat()});
-// ---- Raum öffnen / beitreten / verlassen ----
+// ---- Figur: Maus oder Dino ----
 try{avatar=localStorage.getItem('wuerfelwelt_figur')||'mouse'}catch(e){}
-function setAvatar(a){avatar=a;try{localStorage.setItem('wuerfelwelt_figur',a)}catch(e){}$('avMouse').classList.toggle('pick',a==='mouse');$('avDino').classList.toggle('pick',a==='dino')}
+function setAvatar(a){
+  avatar=a;try{localStorage.setItem('wuerfelwelt_figur',a)}catch(e){}
+  $('avMouse').classList.toggle('pick',a==='mouse');$('avDino').classList.toggle('pick',a==='dino');
+  if(net)net.ch.track({id:myId,name:acctName,a:avatar}).catch(()=>{});
+}
 setAvatar(avatar);
 $('avMouse').onclick=()=>setAvatar('mouse');$('avDino').onclick=()=>setAvatar('dino');
-$('mpBtn').onclick=()=>{$('mpMsg').textContent='';if(!$('mpName').value)$('mpName').value=acctName||'';$('mp').classList.remove('hidden')};
-$('mpClose').onclick=()=>$('mp').classList.add('hidden');
-$('mpHost').onclick=async()=>{
-  if(!$('mpName').value.trim()){$('mpMsg').textContent='Schreib zuerst deinen Namen hin.';return}
-  $('mpMsg').textContent='Raum wird geöffnet …';
-  const a=new Uint8Array(5);crypto.getRandomValues(a);const room=Array.from(a,b=>ROOM_ALPH[b%ROOM_ALPH.length]).join('');
-  try{
-    await connectRoom(room,true);await roomSnapshot();
-    $('mp').classList.add('hidden');
-    $('saveInfo').innerHTML=`👥 Dein Raum ist offen! Sag deinem Freund den Code: <b style="font-size:22px;letter-spacing:3px;color:#ffd76a">${room}</b>`;
-    showChat('🐭',`Raum ${room} ist offen. Dein Freund gibt diesen Code bei „Mit Freunden spielen“ ein.`,false);
-  }catch(e){net=null;$('mpMsg').textContent='Das hat leider nicht geklappt. Bist du im Internet?'}
-};
-$('mpJoin').onclick=async()=>{
-  const room=$('mpCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(!$('mpName').value.trim()){$('mpMsg').textContent='Schreib zuerst deinen Namen hin.';return}
-  if(room.length!==5){$('mpMsg').textContent='Der Raum-Code hat 5 Zeichen.';return}
-  $('mpMsg').textContent='Suche den Raum …';
-  try{
-    const d=await cloudLoad(roomKey(room));
-    if(!d){$('mpMsg').textContent='Diesen Raum gibt es nicht. Ist der Code richtig?';return}
-    saveGame(true,true);                       // eigene Welt vorher sichern
-    await connectRoom(room,false);
-    const t=applySave(d);if(t)afterLoad(t);
-    for(const [ox,oz] of [[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2]]){P.x+=ox;P.z+=oz;if(!collide(P))break;P.x-=ox;P.z-=oz}
-    $('mp').classList.add('hidden');
-    $('saveInfo').innerHTML=`👥 Du bist im Raum <b>${room}</b> – drück auf „Weiterspielen“!`;
-  }catch(e){net=null;$('mpMsg').textContent='Das hat leider nicht geklappt. Bist du im Internet?'}
-};
-$('leaveBtn').onclick=async()=>{
-  if(!net)return;
-  const wasHost=net.host;
-  try{await net.ch.untrack();await sbClient.removeChannel(net.ch)}catch(e){}
-  net=null;remotes.clear();$('tags').innerHTML='';
-  if(!wasHost){location.reload();return}      // Gast: zurück in die eigene Welt
-  document.body.classList.remove('inroom');$('chat').style.display='none';$('leaveBtn').style.display='none';updateRoomTag();
-  $('pause').classList.add('hidden');state='play';lock();
-};
+
+// ---- Doppeltippen am Handy soll nicht zoomen ----
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('touchmove',e=>{if(e.scale!==undefined&&e.scale!==1)e.preventDefault()},{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{
+  const now=Date.now(),t=e.target;
+  if(now-lastTouchEnd<350&&!(t.closest&&t.closest('input,button,.rec,.opts,.pairs')))e.preventDefault();
+  lastTouchEnd=now;
+},{passive:false});
+
+// ================= Start =================
+buildWorld();renderHotbar();renderHearts();renderMenu();
+$('worldInfo').textContent='🌍 Welt wird geladen …';
+loadEdits().then(()=>{renderMenu();if(!net)$('worldInfo').textContent='🌍 Die Welt ist bereit.'})
+  .catch(()=>{worldReady=true;renderMenu();$('worldInfo').textContent='⚠️ Keine Verbindung – Änderungen der anderen fehlen gerade.'});
+if(acctName)enterWorld();                     // gemerkte Anmeldung: automatisch rein
 
 // ================= Englisch-Lektionen =================
 const VOCAB=[
@@ -1611,27 +1523,11 @@ function lessonWon(){
   $('lsDone').onclick=()=>{$('lesson').classList.add('hidden');lesson=null;lessonT=0;state='play';lock();saveGame(true)};
 }
 
-$('codeBtn').onclick=async()=>{
-  const inp=prompt('Gib deinen Spielcode ein (z.B. ABCD-EFGH-JKLM-NPQR):');
-  if(!inp)return;
-  const code=inp.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(!/^[A-Z0-9]{16}$/.test(code)){alert('Der Code muss 16 Zeichen haben.');return}
-  try{
-    const d=await cloudLoad(code);
-    if(!d){alert('Zu diesem Code gibt es keinen Spielstand.');return}
-    if(!confirm(`Spielstand gefunden (Tag ${d.days||1}). Laden? Der Spielstand auf diesem Gerät wird dabei ersetzt.`))return;
-    cloudCode=code;try{localStorage.setItem(CODE_KEY,code)}catch(e){}
-    const t=applySave(d);if(!t){alert('Der Spielstand ist leider beschädigt.');return}
-    afterLoad(t);saveGame(true,true);
-    $('saveInfo').textContent='☁️ Spielstand vom anderen Gerät geladen!';
-  }catch(e){alert('Keine Verbindung zum Internet. Bitte später nochmal versuchen.')}
-};
-
 let last=performance.now(),saveT=0;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(state==='play'&&!chatting){lessonT+=dt;if(lessonT>(english===0?60:150))startLesson()}
-  if(state==='play'){update(dt);saveT+=dt;if(saveT>30){saveT=0;saveGame(true);if(net&&net.host)roomSnapshot()}}
+  if(state==='play'){update(dt);saveT+=dt;if(saveT>30){saveT=0;saveGame(true)}}
   netTick(dt);
   render();
   requestAnimationFrame(loop);
