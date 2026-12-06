@@ -448,6 +448,42 @@ function buildVillage(vx,vz){
   village={x:vx,z:vz,y:gy};
   return village;
 }
+// Höhle östlich vom Dorf: Steinbogen, Treppe nach unten, große Halle mit Kristallen und Diamanten
+let cave=null;
+function buildCave(){
+  const gy=village.y,vx=village.x,vz=village.z;
+  const cx=vx+23,cz=vz,cy=gy-4.5,RX=7,RY=3,RZ=6,floorY=gy-8;
+  const inE=(x,y,z,a)=>((x-cx)/(RX+a))**2+((y-cy)/(RY+a))**2+((z-cz)/(RZ+a))**2<1;
+  // Hülle aus Stein, damit die Halle oben dicht ist
+  for(let x=cx-RX-3;x<=cx+RX+3;x++)for(let z=cz-RZ-3;z<=cz+RZ+3;z++)for(let y=floorY;y<=gy;y++)
+    if(inE(x,y,z,1.6)&&!inE(x,y,z,0))put(x,y,z,3);
+  // Halle aushöhlen, ebener Boden aus Kies
+  for(let x=cx-RX;x<=cx+RX;x++)for(let z=cz-RZ;z<=cz+RZ;z++)for(let y=floorY+1;y<=gy;y++)
+    if(inE(x,y,z,0))put(x,y,z,0);
+  for(let x=cx-RX;x<=cx+RX;x++)for(let z=cz-RZ;z<=cz+RZ;z++)
+    if(((x-cx)/RX)**2+((z-cz)/RZ)**2<1)put(x,floorY,z,12);
+  // Treppe vom Dorfweg hinunter
+  for(let t=0;t<=7;t++){
+    const x=vx+15+t,f=gy-1-t;
+    for(let z=vz-1;z<=vz+1;z++){
+      put(x,f,z,12);for(let y=f+1;y<=f+3;y++)put(x,y,z,0);
+      if(t>0)put(x,f+4,z,3);                         // Decke
+    }
+    for(const z of [vz-2,vz+2])for(let y=f;y<=f+4;y++)put(x,y,z,3);   // Wände
+  }
+  // Steinbogen am Eingang
+  for(let y=gy;y<=gy+3;y++){put(vx+15,y,vz-2,3);put(vx+15,y,vz+2,3)}
+  for(let z=vz-2;z<=vz+2;z++)put(vx+15,gy+3,z,3);
+  // Glaskristalle auf dem Boden
+  for(const [dx,dz,h] of [[-4,-3,2],[3,4,3],[5,-2,2],[-2,4,1],[0,-4,2]])for(let y=1;y<=h;y++)put(cx+dx,floorY+y,cz+dz,9);
+  // Diamanten und Kohle in den Wänden
+  for(const [dx,dy,dz,id] of [[RX,1,0,13],[-RX+1,1,2,13],[2,1,-RZ,13],[-3,1,RZ,13],[RX-1,2,-3,8],[-RX+1,2,-2,8],[4,1,RZ-1,8]])put(cx+dx,floorY+dy,cz+dz,id);
+  for(let x=cx-RX-4;x<=cx+RX+4;x++)for(let z=cz-RZ-4;z<=cz+RZ+4;z++)if(x>=0&&z>=0&&x<SX&&z<SZ)calcTop(x,z);
+  for(const ch of chunks)ch.dirty=true;
+  cave={x:cx,z:cz,y:floorY};
+}
+// Sichere Orte: dort entstehen keine Monster und keins läuft hinein
+function safeZones(){const a=[];if(village)a.push({x:village.x+.5,z:village.z+.5,r:18});if(cave)a.push({x:cave.x+.5,z:cave.z+.5,r:13});return a}
 function chooseVillageSite(){
   let best=null,bs=1e9;
   for(let x=15;x<SX-15;x+=3)for(let z=15;z<SZ-15;z+=3){
@@ -704,7 +740,7 @@ function spawnMob(force){
     if(x<1||z<1||x>=SX-1||z>=SZ-1)continue;
     const y=colTop[x*SZ+z]+1;if(y>=SY-2)continue;
     if(world[I(x,y-1,z)]===5)continue;
-    if(village&&Math.hypot(x-village.x,z-village.z)<18)continue;   // im Dorf ist man sicher
+    if(safeZones().some(sz=>Math.hypot(x+.5-sz.x,z+.5-sz.z)<sz.r))continue;   // im Dorf und in der Höhle ist man sicher
     const t=force||pickMob(),T=MOB[t];
     mobs.push({t,x:x+.5,y,z:z+.5,vx:0,vy:0,vz:0,kx:0,kz:0,w:.3,h:T.h,hp:T.hp,spd:T.spd,dmg:T.dmg,hb:T.hb||.35,peace:!!T.peace,maxHp:T.hp,wa:Math.random()*7,wt:0,yaw:0,ground:false,atk:0,flash:0,hopT:0,ph:Math.random()*9});
     return;
@@ -1013,10 +1049,11 @@ function update(dt){
     }
     let ux=dx/d,uz=dz/d;
     if(m.peace){m.wt-=dt;if(m.wt<=0){m.wt=2+Math.random()*4;m.wa=Math.random()*6.28}ux=Math.sin(m.wa);uz=Math.cos(m.wa);m.yaw=m.wa;spd=m.spd}
-    if(village){                           // Das Dorf ist sicher: Monster laufen nicht hinein
-      const vx=m.x-(village.x+.5),vz=m.z-(village.z+.5),vd=Math.hypot(vx,vz)||1;
-      const pIn=Math.hypot(P.x-village.x-.5,P.z-village.z-.5)<17;
-      if(vd<18||pIn&&vd<22){ux=vx/vd;uz=vz/vd;if(pIn)spd=Math.min(spd,1.2)}
+    for(const sz of safeZones()){          // Dorf und Höhle sind sicher: Monster laufen nicht hinein
+      const vx=m.x-sz.x,vz=m.z-sz.z,vd=Math.hypot(vx,vz)||1;
+      const pIn=Math.hypot(P.x-sz.x,P.z-sz.z)<sz.r-1;
+      if(vd<sz.r||pIn&&vd<sz.r+4){ux=vx/vd;uz=vz/vd;if(pIn)spd=Math.min(spd,1.2)}
+      if(vd<sz.r-2&&!m.peace)m.dead=true;  // falls doch eins drin ist: verschwindet
     }
     m.vx=ux*spd+m.kx;m.vz=uz*spd+m.kz;
     const kd2=Math.pow(.01,dt);m.kx*=kd2;m.kz*=kd2;
@@ -1034,7 +1071,8 @@ function update(dt){
   let vtxt='';
   if(village){
     const vx=village.x+.5-P.x,vz=village.z+.5-P.z,d=Math.hypot(vx,vz);
-    if(d<14)vtxt='🏘️ Du bist im Dorf';
+    if(cave&&Math.hypot(P.x-cave.x-.5,P.z-cave.z-.5)<10&&P.y<village.y)vtxt='🕳️ Du bist in der Höhle (keine Monster)';
+    else if(d<14)vtxt='🏘️ Du bist im Dorf';
     else{
       const f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
       const ang=Math.atan2(vx*r[0]+vz*r[1],vx*f[0]+vz*f[1]);
@@ -1259,7 +1297,7 @@ let worldReady=false;
 function buildWorld(){
   seed=WORLD_SEED;rs=WORLD_RS;               // fester Startwert: bei allen Spielern genau dieselbe Grundwelt
   world.fill(0);generate();
-  buildVillage(SX>>1,SZ>>1);spawnVillagers();
+  buildVillage(SX>>1,SZ>>1);buildCave();spawnVillagers();
   spawn={x:village.x+.5,y:village.y+1,z:village.z+3.5};
 }
 async function loadEdits(){
