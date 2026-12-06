@@ -171,6 +171,9 @@ if(!gl){document.body.innerHTML='<div style="color:#fff;font:18px system-ui;padd
 const $=id=>document.getElementById(id);
 const isTouch=navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches;
 const touchMove={x:0,y:0,mag:0};
+// Mehrspieler-Zustand (früh angelegt, weil Speichern/Zeichnen ihn schon beim Start abfragen)
+let net=null,chatting=false,lastMVP=null,sbClient=null;
+const remotes=new Map();
 let W=0,H=0;
 function resize(){const d=Math.min(isTouch?1.5:2,devicePixelRatio||1);W=cv.width=Math.floor(innerWidth*d);H=cv.height=Math.floor(innerHeight*d);gl.viewport(0,0,W,H)}
 addEventListener('resize',resize);resize();
@@ -1273,8 +1276,6 @@ $('acOut').onclick=()=>{
 };
 
 // ================= Mehrspieler & Chat (Supabase Realtime) =================
-let net=null,chatting=false,lastMVP=null,sbClient=null;
-const remotes=new Map();
 const myId=Math.random().toString(36).slice(2,10);
 const ROOM_ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const roomKey=c=>'WWRAUM00000'+c;           // Speicherplatz für die Welt des Raums (16 Zeichen)
