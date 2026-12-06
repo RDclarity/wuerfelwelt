@@ -680,19 +680,19 @@ function hurtPlayer(d,nx,nz){
 // ================= Monster =================
 let mobs=[];
 const MOB={
-  shroom:{n:'Pilzling',  hp:6,spd:2.1,dmg:3,h:1.25},
-  eye:   {n:'Hüpfauge',  hp:4,spd:3.4,dmg:2,h:1.0},
-  ghost: {n:'Schwebegeist',hp:5,spd:2.6,dmg:3,h:1.4},
-  mouse: {n:'Flitzemaus', hp:3,spd:4.0,dmg:1,h:.8},
-  pig:   {n:'Matschschwein',hp:7,spd:1.8,dmg:2,h:1.0},
-  dog:   {n:'Wuffhund',   hp:5,spd:3.3,dmg:2,h:1.1},
-  dino:  {n:'Raubdino',   hp:14,spd:2.0,dmg:4,h:1.9,hb:.6},
-  raptor:{n:'Flitzeraptor',hp:4,spd:4.3,dmg:2,h:1.1,hb:.35},
-  trike: {n:'Dreihorn',   hp:16,spd:1.6,dmg:4,h:1.4,hb:.7},
-  neck:  {n:'Langhals',   hp:20,spd:1.0,dmg:0,h:2.8,hb:.7,peace:true},
-  stego: {n:'Stachelrücken',hp:12,spd:1.7,dmg:3,h:1.4,hb:.6},
-  ptero: {n:'Flugsaurier',hp:4,spd:3.6,dmg:2,h:2.4,hb:.6},
-  boss:  {n:'Finsterkönig',hp:45,spd:1.8,dmg:6,h:3.2,hb:1.0},
+  shroom:{n:'Pilzling',  hp:4,spd:1.78,dmg:2,h:1.25},
+  eye:   {n:'Hüpfauge',  hp:3,spd:2.89,dmg:1,h:1.0},
+  ghost: {n:'Schwebegeist',hp:4,spd:2.21,dmg:2,h:1.4},
+  mouse: {n:'Flitzemaus', hp:2,spd:3.4,dmg:1,h:.8},
+  pig:   {n:'Matschschwein',hp:5,spd:1.53,dmg:1,h:1.0},
+  dog:   {n:'Wuffhund',   hp:4,spd:2.8,dmg:1,h:1.1},
+  dino:  {n:'Raubdino',   hp:10,spd:1.7,dmg:2,h:1.9,hb:.6},
+  raptor:{n:'Flitzeraptor',hp:3,spd:3.65,dmg:1,h:1.1,hb:.35},
+  trike: {n:'Dreihorn',   hp:11,spd:1.36,dmg:2,h:1.4,hb:.7},
+  neck:  {n:'Langhals',   hp:14,spd:0.85,dmg:0,h:2.8,hb:.7,peace:true},
+  stego: {n:'Stachelrücken',hp:8,spd:1.44,dmg:2,h:1.4,hb:.6},
+  ptero: {n:'Flugsaurier',hp:3,spd:3.06,dmg:1,h:2.4,hb:.6},
+  boss:  {n:'Finsterkönig',hp:31,spd:1.53,dmg:3,h:3.2,hb:1.0},
 };
 const MOB_MIX=[['shroom',.03],['eye',.03],['ghost',.03],['mouse',.03],['pig',.03],['dog',.03],['dino',.14],['raptor',.18],['trike',.13],['neck',.1],['stego',.13],['ptero',.12]];
 function pickMob(){let r=Math.random();for(const [t,p] of MOB_MIX){if((r-=p)<0)return t}return 'shroom'}
@@ -1001,7 +1001,7 @@ function update(dt){
 
   // Monster
   spawnT-=dt;
-  if(spawnT<=0&&mobs.length<20){spawnMob();spawnT=1.5}
+  if(spawnT<=0&&mobs.length<15){spawnMob();spawnT=2}
   bossT-=dt;
   if(bossT<=0){bossT=120+Math.random()*60;if(!mobs.some(m=>m.t==='boss')){spawnMob('boss');if(mobs.some(m=>m.t==='boss')){toast('⚠️ Der FINSTERKÖNIG ist erwacht! Besiege ihn für 3 Diamanten!');snd(70,1.2,'sawtooth',.1,40)}}}
   for(const m of mobs){
@@ -1023,7 +1023,7 @@ function update(dt){
     const res=physics(m,dt);
     if(res.hitH&&m.ground)m.vy=8.1;
     m.atk-=dt;m.flash-=dt;
-    if(!m.peace&&d<.6+(m.hb||.35)&&Math.abs(P.y-m.y)<1.8&&m.atk<=0){m.atk=1;hurtPlayer(m.dmg||3,dx/d,dz/d)}
+    if(!m.peace&&d<.6+(m.hb||.35)&&Math.abs(P.y-m.y)<1.8&&m.atk<=0){m.atk=1.6;hurtPlayer(m.dmg||1,dx/d,dz/d)}
     if(d>(m.t==='boss'?90:60)||m.y<-5)m.dead=true;
   }
   mobs=mobs.filter(m=>!m.dead);
