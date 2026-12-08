@@ -470,6 +470,37 @@ function buildVillage(vx,vz){
     else if(e<1.55)put(x,gy,z,6);
   }
   for(const [dx,dz] of [[-5,3],[4,-4],[5,2],[-3,-4]])put(px+dx,gy+1,pz+dz,5);   // Büsche am Ufer
+  // ---- Hochhaus im Südwesten: 5 Stockwerke + Dachterrasse ----
+  {
+    const x0=vx-22,x1=vx-15,z0=vz+12,z1=vz+19,FL=5,H=4,topY=gy+FL*H;
+    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+      const ex=x===x0||x===x1,ez=z===z0||z===z1;
+      for(let y=gy;y<=topY+1;y++){
+        if(ex||ez){
+          if(y===topY+1)put(x,y,z,10);                                   // Geländer auf dem Dach
+          else put(x,y,z,ex&&ez?3:10);                                   // Steinecken, Ziegelwände
+        }else put(x,y,z,(y-gy)%H===0?7:0);                               // Holzböden, dazwischen Luft
+      }
+    }
+    for(let k=0;k<FL;k++){
+      const f=gy+k*H;
+      // Fenster rundherum
+      for(const x of [x0+2,x0+5])for(const z of [z0,z1])put(x,f+2,z,9);
+      for(const z of [z0+2,z0+5])for(const x of [x0,x1])put(x,f+2,z,9);
+      // Treppe an der Westwand nach oben (4 Stufen), Loch in der Decke darüber
+      for(let st=1;st<=H;st++)put(x0+1,f+st,z1-st,7);
+      for(const z of [z1-1,z1-2,z1-3])put(x0+1,f+H,z,0);
+      put(x0+1,f+H,z1-H,7);
+      // Tisch, Hocker und eine Fackel für Licht
+      put(x1-2,f+1,z0+2,7);put(x1-2,f+1,z0+3,4);
+      put(x1-1,f+3,z1-1,14);
+    }
+    // Tür nach Osten mit Kiesweg zum Hauptweg
+    put(x1,gy+1,z0+1,0);put(x1,gy+2,z0+1,0);
+    for(let x=x1+1;x<vx-1;x++)put(x,gy,z0+1,12);
+    // Fackeln am Eingang und auf dem Dach
+    put(x1+1,gy+2,z0+2,14);put(x0+1,topY+1,z0+1,14);put(x1-1,topY+1,z1-1,14);
+  }
   // kleiner Garten mit Hecken an der Ostseite
   for(let z=-4;z<=4;z++)if(Math.abs(z)>1){put(vx+12,gy+1,vz+z,5);put(vx+13,gy+1,vz+z,5)}
   for(let dx=X0;dx<=X1;dx++)for(let dz=Z0;dz<=Z1;dz++)calcTop(vx+dx,vz+dz);
@@ -1079,6 +1110,10 @@ function update(dt){
   const kd=Math.pow(.01,dt);P.kx*=kd;P.kz*=kd;
   if(inWater){P.vy=Math.max(P.vy,-2.5);if(keys[' '])P.vy=3.2}
   else if(keys[' ']&&P.ground)P.vy=8.3;
+  else if(P.ground&&ml>0){                 // läuft man gegen eine einzelne Stufe: automatisch hochsteigen
+    const fx=Math.floor(P.x+mx*.6),fz=Math.floor(P.z+mz*.6),fy=Math.floor(P.y+.01);
+    if(solidAt(fx,fy,fz)&&!solidAt(fx,fy+1,fz)&&!solidAt(fx,fy+2,fz)&&!solidAt(Math.floor(P.x),fy+2,Math.floor(P.z)))P.vy=7.6;
+  }
   const r=physics(P,dt);
   if(r.land<-14){const fd=Math.floor((-r.land-13)/1.5);if(fd>0)hurtPlayer(fd,0,0)}
   if(P.y<-10)respawn();
