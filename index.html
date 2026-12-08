@@ -94,6 +94,7 @@
   #chatPop{position:fixed;left:50%;top:14%;transform:translate(-50%,-20px);max-width:80vw;background:#fffbe6;color:#222;border:3px solid #e8b820;border-radius:14px;padding:10px 18px;font-size:19px;box-shadow:0 6px 20px rgba(0,0,0,.4);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:50}
   #chatPop.show{opacity:1;transform:translate(-50%,0)}
   #chatPop b{color:#2e6fd0}
+  #tTurbo{right:calc(188px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
   #tChat{right:calc(130px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));display:none}
   body.inroom #tChat{display:flex}
   #recipes{max-height:58vh;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -131,6 +132,7 @@
   <div class="tbtn small" id="tCraft">🛠️</div>
   <div class="tbtn small" id="tPause">⏸</div>
   <div class="tbtn small" id="tChat">💬</div>
+  <div class="tbtn small" id="tTurbo">🚀</div>
 </div>
 
 <div class="ov" id="menu"><div class="box">
@@ -154,6 +156,7 @@
     <tr><td>WASD</td><td>Laufen</td></tr>
     <tr><td>Leertaste</td><td>Springen</td></tr>
     <tr><td>Shift</td><td>Rennen</td></tr>
+    <tr><td>R</td><td>🚀 Turbo an/aus (Geschwindigkeit 10)</td></tr>
     <tr><td>Maus</td><td>Umschauen</td></tr>
     <tr><td>Linksklick (halten)</td><td>Abbauen / Angreifen</td></tr>
     <tr><td>Rechtsklick</td><td>Block setzen / Apfel essen</td></tr>
@@ -179,7 +182,7 @@ const $=id=>document.getElementById(id);
 const isTouch=navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches;
 const touchMove={x:0,y:0,mag:0};
 // Mehrspieler-Zustand (früh angelegt, weil Speichern/Zeichnen ihn schon beim Start abfragen)
-let bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,starterGiven=false;
+let turbo=false,bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,starterGiven=false;
 const remotes=new Map();
 let W=0,H=0;
 function resize(){const d=Math.min(isTouch?1.5:2,devicePixelRatio||1);W=cv.width=Math.floor(innerWidth*d);H=cv.height=Math.floor(innerHeight*d);gl.viewport(0,0,W,H)}
@@ -190,7 +193,7 @@ const world=new Uint8Array(SX*SY*SZ);
 const colTop=new Int16Array(SX*SZ);
 const I=(x,y,z)=>(y*SZ+z)*SX+x;
 function get(x,y,z){if(x<0||z<0||x>=SX||z>=SZ||y<0||y>=SY)return 0;return world[I(x,y,z)]}
-function solidAt(x,y,z){if(y<0)return true;if(x<0||z<0||x>=SX||z>=SZ)return true;if(y>=SY)return false;const b=world[I(x,y,z)];return b!==0&&b!==14}  // Fackeln sind nicht fest
+function solidAt(x,y,z){if(y<0)return true;if(x<0||z<0||x>=SX||z>=SZ)return true;if(y>=SY)return false;const b=world[I(x,y,z)];return b!==0&&b!==14&&b!==15}  // Fackeln sind nicht fest
 
 // ================= Blöcke & Gegenstände =================
 // t = [oben, unten, seite] (Kachel im Atlas)
@@ -209,6 +212,7 @@ const BLOCK=[null,
   {n:'Kiesweg',t:[15,15,15],h:.6,drop:'gravel'},
   {n:'Diamanterz',t:[35,35,35],h:4,drop:'diamond',pick:1},
   {n:'Fackel',t:[50,50,50],h:.05,drop:'torch',tr:1,torch:1},
+  {n:'Wasser',t:[52,52,52],h:Infinity,drop:null,tr:1,water:1},
 ];
 const ITEMS={
   dirt:{n:'Erde',block:2}, stone:{n:'Stein',block:3}, log:{n:'Holz',block:4}, sand:{n:'Sand',block:6},
@@ -310,6 +314,7 @@ tile(48,(x,y)=>((y>=4&&y<=6)&&((x>=2&&x<=5)||(x>=10&&x<=13)))?(y===5?[255,240,12
 tile(49,(x,y)=>((x+y)%5===0)?[255,250,180]:(y%6===2&&x%5===2)?[220,30,60]:nz([230,180,40],14));   // goldene Krone mit Rubinen
 tile(50,(x,y)=>((x+y)%4===0)?[110,78,40]:nz([150,108,60],12));                       // Fackel-Stiel
 tile(51,(x,y)=>{const d=Math.hypot(x-7.5,(y-9)*.8);return d<3?[255,250,200]:d<5?[255,210,70]:d<7?[255,140,30]:[230,80,20]});   // Flamme
+tile(52,(x,y)=>((y*3+Math.floor(x/3))%7===0)?[120,190,245]:nz([48,120,210],14));   // Wasser
 const diaSpots=[[4,4],[11,6],[6,11],[12,12]];
 tile(35,(x,y)=>{for(const [a,b] of diaSpots){const d=Math.abs(x-a)+Math.abs(y-b);if(d<=1)return (x===a-1||y===b-1)?[220,255,255]:[70,230,225];if(d===2)return [30,150,160]}return nz(STONE,18)});
 
@@ -404,8 +409,9 @@ function buildVillage(vx,vz){
   for(let dx=-R2;dx<=R2;dx++)for(let dz=-R2;dz<=R2;dz++)hs.push(surf(vx+dx,vz+dz));
   hs.sort((a,b)=>a-b);
   const gy=Math.min(SY-12,Math.max(5,hs[hs.length>>1]));
-  // Boden einebnen (Bäume weg, Löcher zu)
-  for(let dx=-R2;dx<=R2;dx++)for(let dz=-R2;dz<=R2;dz++){
+  // Boden einebnen (Bäume weg, Löcher zu) – nach Westen, Norden und Süden größer, im Osten liegt die Höhle
+  const X0=-24,X1=14,Z0=-23,Z1=23;
+  for(let dx=X0;dx<=X1;dx++)for(let dz=Z0;dz<=Z1;dz++){
     const x=vx+dx,z=vz+dz;
     for(let y=gy-5;y<SY;y++){
       if(y<gy-2){if(!world[I(x,y,z)])put(x,y,z,3)}
@@ -415,7 +421,7 @@ function buildVillage(vx,vz){
     }
   }
   // Kieswege (ein Kreuz durch das Dorf)
-  for(let d=-13;d<=13;d++)for(let w=-1;w<=1;w++){put(vx+d,gy,vz+w,12);put(vx+w,gy,vz+d,12)}
+  for(let w=-1;w<=1;w++){for(let d=X0+1;d<=13;d++)put(vx+d,gy,vz+w,12);for(let d=Z0+1;d<=Z1-1;d++)put(vx+w,gy,vz+d,12)}
   // Brunnen in der Mitte
   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){
     const x=vx+dx,z=vz+dz,ex=Math.abs(dx)===2,ez=Math.abs(dz)===2;
@@ -434,21 +440,39 @@ function buildVillage(vx,vz){
     }
     for(const z of [z0,z1])for(const x of [mid-2,mid+2])put(x,gy+2,z,9);   // Fenster vorne/hinten
     for(const x of [x0,x1])put(x,gy+2,z0+(d>>1),9);                       // Fenster an den Seiten
-    const zd=door==='s'?z1:z0;put(mid,gy+1,zd,0);put(mid,gy+2,zd,0);       // Tür
+    const ew=door==='e'||door==='w',zm=z0+(d>>1);
+    const zd=door==='s'?z1:z0,xd=door==='e'?x1:x0;
+    if(ew){put(xd,gy+1,zm,0);put(xd,gy+2,zm,0)}else{put(mid,gy+1,zd,0);put(mid,gy+2,zd,0)}   // Tür
     put(x0+1,gy+1,door==='s'?z0+1:z1-1,7);put(x1-1,gy+1,door==='s'?z0+1:z1-1,4); // Tisch & Hocker
     for(let k=0;;k++){                                                   // Stufendach
       const xa=x0-1+k,xb=x1+1-k,za=z0-1+k,zb=z1+1-k;if(xa>xb||za>zb)break;
       for(let x=xa;x<=xb;x++)for(let z=za;z<=zb;z++)put(x,gy+5+k,z,roof);
     }
-    const dir=door==='s'?1:-1;for(let z=zd+dir;Math.abs(z-vz)>1;z+=dir)put(mid,gy,z,12); // Weg zur Tür
+    if(ew){const dir=vx>xd?1:-1;for(let x=xd+dir;Math.abs(x-vx)>1;x+=dir)put(x,gy,zm,12)}       // Weg zur Tür
+    else{const dir=door==='s'?1:-1;for(let z=zd+dir;Math.abs(z-vz)>1;z+=dir)put(mid,gy,z,12)}
   };
   house(vx+3, vz-10,7,7,'s',7,10);
   house(vx-10,vz-10,7,7,'s',10,7);
   house(vx+3, vz+4, 7,7,'n',7,10);
   house(vx-11,vz+4, 8,6,'n',10,7);
+  // neue Häuser
+  house(vx-21,vz-10,7,7,'s',7,10);     // Westen
+  house(vx-21,vz+4, 7,7,'n',10,7);
+  house(vx+3, vz-21,7,7,'w',10,7);     // Norden
+  house(vx-10,vz-21,7,7,'e',7,10);
+  house(vx+3, vz+15,7,7,'w',7,10);     // Süden
+  house(vx-10,vz+15,8,7,'e',10,7);
+  // Teich mit Sandufer im Nordwesten
+  const px=vx-17,pz=vz-17;
+  for(let dx=-6;dx<=6;dx++)for(let dz=-5;dz<=5;dz++){
+    const e=(dx/5.2)**2+(dz/4.2)**2,x=px+dx,z=pz+dz;
+    if(e<1){put(x,gy-2,z,6);put(x,gy-1,z,15);put(x,gy,z,15)}
+    else if(e<1.55)put(x,gy,z,6);
+  }
+  for(const [dx,dz] of [[-5,3],[4,-4],[5,2],[-3,-4]])put(px+dx,gy+1,pz+dz,5);   // Büsche am Ufer
   // kleiner Garten mit Hecken an der Ostseite
   for(let z=-4;z<=4;z++)if(Math.abs(z)>1){put(vx+12,gy+1,vz+z,5);put(vx+13,gy+1,vz+z,5)}
-  for(let dx=-R2;dx<=R2;dx++)for(let dz=-R2;dz<=R2;dz++)calcTop(vx+dx,vz+dz);
+  for(let dx=X0;dx<=X1;dx++)for(let dz=Z0;dz<=Z1;dz++)calcTop(vx+dx,vz+dz);
   for(const ch of chunks)ch.dirty=true;
   village={x:vx,z:vz,y:gy};
   return village;
@@ -500,7 +524,7 @@ function buildCave(){
   cave={x:cx,z:cz,y:floorY};
 }
 // Sichere Orte: dort entstehen keine Monster und keins läuft hinein
-function safeZones(){const a=[];if(village)a.push({x:village.x+.5,z:village.z+.5,r:18});if(cave)a.push({x:cave.x+.5,z:cave.z+.5,r:13});return a}
+function safeZones(){const a=[];if(village)a.push({x:village.x-4.5,z:village.z+.5,r:31});if(cave)a.push({x:cave.x+.5,z:cave.z+.5,r:13});return a}
 function chooseVillageSite(){
   let best=null,bs=1e9;
   for(let x=15;x<SX-15;x+=3)for(let z=15;z<SZ-15;z+=3){
@@ -516,8 +540,8 @@ const GREET=['Hallo, Wanderer!','Willkommen in unserem Dorf!','Pass auf die Pilz
   'Hast du schon Kohle gefunden?','Mit einer Steinspitzhacke geht alles schneller.','Schöner Tag heute, oder?','Die Hüpfaugen springen ganz schön hoch!'];
 function spawnVillagers(){
   villagers=[];if(!village)return;
-  for(let i=0;i<5;i++){
-    const a=i/5*6.28+.3,x=village.x+.5+Math.cos(a)*5,z=village.z+.5+Math.sin(a)*5;
+  for(let i=0;i<9;i++){
+    const a=i/9*6.28+.3,x=village.x+.5+Math.cos(a)*5,z=village.z+.5+Math.sin(a)*5;
     villagers.push({x,y:village.y+1,z,vx:0,vy:0,vz:0,w:.3,h:1.8,yaw:a,ground:false,tx:x,tz:z,wait:Math.random()*3,greet:0,stuck:0});
   }
 }
@@ -534,7 +558,7 @@ function updateVillagers(dt){
         const tx=v.tx-v.x,tz=v.tz-v.z,d=Math.hypot(tx,tz);
         if(d<.5||v.stuck>1.5){
           v.wait=1+Math.random()*4;v.stuck=0;
-          const a=Math.random()*6.28,r=3+Math.random()*9;
+          const a=Math.random()*6.28,r=3+Math.random()*16;
           v.tx=village.x+.5+Math.cos(a)*r;v.tz=village.z+.5+Math.sin(a)*r;
         }else{moving=true;v.yaw=Math.atan2(tx,tz);v.vx=tx/d*1.3;v.vz=tz/d*1.3}
       }
@@ -719,6 +743,7 @@ function renderHotbar(){
   if(id){hi.src=itemIcon(id);hi.classList.toggle('block',!!ITEMS[id].block);hi.style.display='block'}else hi.style.display='none';
 }
 // Gegenstand in die Hand nehmen
+function toggleTurbo(){turbo=!turbo;toast(turbo?'🚀 Turbo an – Geschwindigkeit 10!':'🚶 Turbo aus');snd(turbo?600:300,.15,'triangle',.06,turbo?1200:200);const b=document.getElementById('tTurbo');if(b)b.classList.toggle('on',turbo)}
 function selectSlot(i){
   if(i===sel)return;
   sel=i;renderHotbar();
@@ -914,6 +939,7 @@ addEventListener('keydown',e=>{
   keys[k]=true;
   if(k===' ')e.preventDefault();
   if(k>='1'&&k<='9')selectSlot(+k-1)
+  if(k==='r')toggleTurbo();
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 addEventListener('mousemove',e=>{
@@ -935,7 +961,7 @@ if(isTouch){
   $('ctrlTable').innerHTML=[
     ['Joystick links','Laufen (ganz drücken = rennen)'],['Wischen rechts','Umschauen'],['⤒','Springen'],
     ['⛏️ halten','Abbauen / Angreifen'],['🧱','Bauen / Essen / Schießen'],['Kästchen oben','Gegenstand wählen'],
-    ['🛠️','Herstellen'],['⏸','Pause']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+    ['🛠️','Herstellen'],['🚀','Turbo (Geschwindigkeit 10)'],['⏸','Pause']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
   const st=$('stick'),kn=$('knob');let sid=null;
   const setStick=e=>{
     const r=st.getBoundingClientRect(),R=r.width/2;
@@ -970,6 +996,7 @@ if(isTouch){
   btn('tUse',()=>use());
   btn('tCraft',()=>openCraft());
   btn('tPause',()=>pauseGame());
+  $('tTurbo').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')toggleTurbo()});
   $('hotbar').addEventListener('pointerdown',e=>{const s=e.target.closest('.slot');if(s&&state==='play')selectSlot(+s.dataset.i)});
   document.addEventListener('gesturestart',e=>e.preventDefault());
   document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1043,11 +1070,15 @@ function update(dt){
   if(keys.d||keys.arrowright){mx+=rt[0];mz+=rt[1]}
   if(keys.a||keys.arrowleft){mx-=rt[0];mz-=rt[1]}
   if(touchMove.mag>0){mx+=fwd[0]*touchMove.y+rt[0]*touchMove.x;mz+=fwd[1]*touchMove.y+rt[1]*touchMove.x}
-  const ml=Math.hypot(mx,mz),sp=(keys.shift||touchMove.mag>.95)?5.8:4.3;
+  const inWater=get(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z))===15;
+  let sp=turbo?10:(keys.shift||touchMove.mag>.95)?5.8:4.3;
+  if(inWater)sp*=.55;
+  const ml=Math.hypot(mx,mz);
   if(ml>1){mx/=ml;mz/=ml}
   P.vx=mx*sp+P.kx;P.vz=mz*sp+P.kz;
   const kd=Math.pow(.01,dt);P.kx*=kd;P.kz*=kd;
-  if(keys[' ']&&P.ground)P.vy=8.3;
+  if(inWater){P.vy=Math.max(P.vy,-2.5);if(keys[' '])P.vy=3.2}
+  else if(keys[' ']&&P.ground)P.vy=8.3;
   const r=physics(P,dt);
   if(r.land<-14){const fd=Math.floor((-r.land-13)/1.5);if(fd>0)hurtPlayer(fd,0,0)}
   if(P.y<-10)respawn();
@@ -1117,7 +1148,7 @@ function update(dt){
   if(village){
     const vx=village.x+.5-P.x,vz=village.z+.5-P.z,d=Math.hypot(vx,vz);
     if(cave&&Math.hypot(P.x-cave.x-.5,P.z-cave.z-.5)<10&&P.y<village.y)vtxt='🕳️ Du bist in der Höhle (keine Monster)';
-    else if(d<14)vtxt='🏘️ Du bist im Dorf';
+    else if(Math.hypot(P.x-village.x+5,P.z-village.z)<26)vtxt='🏘️ Du bist im Dorf';
     else{
       const f=[-Math.sin(P.yaw),-Math.cos(P.yaw)],r=[Math.cos(P.yaw),-Math.sin(P.yaw)];
       const ang=Math.atan2(vx*r[0]+vz*r[1],vx*f[0]+vz*f[1]);
