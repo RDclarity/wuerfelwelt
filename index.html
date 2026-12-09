@@ -185,7 +185,7 @@ const $=id=>document.getElementById(id);
 const isTouch=navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches;
 const touchMove={x:0,y:0,mag:0};
 // Mehrspieler-Zustand (früh angelegt, weil Speichern/Zeichnen ihn schon beim Start abfragen)
-const ui={};let thirdPerson=false,turbo=false,bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,starterGiven=false;
+const ui={};let thirdPerson=false,turbo=false,bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,playTime=300,ptWarned=false,starterGiven=false;
 const remotes=new Map();
 let W=0,H=0;
 let rScale=1;   // wird automatisch kleiner, wenn das Gerät zu langsam ist
@@ -1291,7 +1291,8 @@ function update(dt){
       vtxt=`🏘️ Dorf: ${Math.round(d)} Blöcke ${['↑','↗','→','↘','↓','↙','←','↖'][((Math.round(ang/(Math.PI/4))%8)+8)%8]}`;
     }
   }
-  const ih=`☀️ Monster besiegt: ${kills} · 🇬🇧 Englisch-Sterne: ${english}<br>${vtxt}`;
+  const pt=Math.max(0,Math.ceil(playTime)),ptS=`${Math.floor(pt/60)}:${String(pt%60).padStart(2,'0')}`;
+  const ih=`⏳ Spielzeit <b>${ptS}</b> · 🇬🇧 ${english} · ☀️ Monster: ${kills}<br>${vtxt}`;
   if(ih!==ui.info){$('info').innerHTML=ih;ui.info=ih}
 }
 
@@ -1537,7 +1538,7 @@ function unb64(str){const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s
 function rle(a){const o=[];for(let i=0;i<a.length;){const v=a[i];let n=1;while(n<255&&i+n<a.length&&a[i+n]===v)n++;o.push(v,n);i+=n}return new Uint8Array(o)}
 function unrle(r,out){let p=0;for(let i=0;i+1<r.length;i+=2){if(p+r[i+1]>out.length)return -1;out.fill(r[i],p,p+r[i+1]);p+=r[i+1]}return p}
 function playerData(){
-  return {v:2,P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,hp:P.hp},inv,sel,kills,english,gifted,sb:starterGiven,time:Date.now()};
+  return {v:2,P:{x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch,hp:P.hp},inv,sel,kills,english,gifted,sb:starterGiven,pt:Math.round(playTime),time:Date.now()};
 }
 // Speichert die Sachen des Spielers (die Welt selbst wird Block für Block gespeichert)
 function saveGame(silent,forceCloud){
@@ -1603,13 +1604,13 @@ function renderMenu(){
   $('startBtn').disabled=!worldReady;$('startBtn').textContent=worldReady?"▶ Los geht's!":'Welt wird geladen …';
 }
 function applyPlayer(d){
-  inv=(d.inv||[]).filter(s=>ITEMS[s.id]);sel=d.sel||0;kills=d.kills||0;english=d.english||0;gifted=!!d.gifted;starterGiven=!!d.sb;
+  inv=(d.inv||[]).filter(s=>ITEMS[s.id]);sel=d.sel||0;kills=d.kills||0;english=d.english||0;gifted=!!d.gifted;starterGiven=!!d.sb;playTime=typeof d.pt==='number'?d.pt:300;
   if(d.v===2&&d.P&&d.P.hp>0)Object.assign(P,d.P,{vx:0,vy:0,vz:0,kx:0,kz:0,hurtT:9});else respawn();
 }
 async function enterWorld(){
   $('acMsg').textContent='Einen Moment …';
   let d=null;try{d=await rpc('wuerfelwelt_load',JSON.stringify({p_code:acctCode}))}catch(e){}
-  if(d)applyPlayer(d);else{inv=[];sel=0;kills=0;english=0;gifted=false;starterGiven=false;respawn();add('apple',2)}
+  if(d)applyPlayer(d);else{inv=[];sel=0;kills=0;english=0;gifted=false;starterGiven=false;playTime=300;respawn();add('apple',2)}
   if(!gifted)giveWeapons();if(!starterGiven)giveStarterBlocks();
   if(collide(P))respawn();
   renderHotbar();renderHearts();renderMenu();
@@ -1783,15 +1784,28 @@ const VOCAB=[
 ];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function say(word){try{const u=new SpeechSynthesisUtterance(word);u.lang='en-US';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+const LESSON_Q=5;
 function startLesson(){
   if(state!=='play')return;
   state='lesson';clearKeys();if(locked())document.exitPointerLock();
-  const r=Math.random();
-  lesson={type:r<.4?'match':r<.75?'choose':'reverse',tries:0};
-  renderLesson();$('lesson').classList.remove('hidden');
+  lesson={q:0,earned:0,perfect:0};
+  nextQuestion();$('lesson').classList.remove('hidden');
   snd(660,.12,'triangle',.06);setTimeout(()=>snd(880,.15,'triangle',.06),130);
 }
-function lessonHead(t){return `<h1 style="font-size:26px;color:#8fb8ff;text-shadow:2px 2px 0 #0d1f45">🇬🇧 Englisch-Lektion</h1><p style="color:#bbb;font-size:14px">${t}</p>`}
+function nextQuestion(){
+  if(lesson.q>=LESSON_Q){lessonDone();return}
+  const r=Math.random();
+  lesson.type=r<.3?'match':r<.65?'choose':'reverse';lesson.tries=0;lesson.word=null;
+  renderLesson();
+}
+const fmtT=sec=>`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
+function lessonHead(t){
+  const dots=Array.from({length:LESSON_Q},(_,i)=>i<lesson.q?'🟢':i===lesson.q?'🔵':'⚪').join(' ');
+  return `<h1 style="font-size:24px;color:#8fb8ff;text-shadow:2px 2px 0 #0d1f45">🇬🇧 Englisch-Kurs</h1>`+
+    `<p style="font-size:14px;color:#fff">Frage ${Math.min(lesson.q+1,LESSON_Q)} von ${LESSON_Q} &nbsp; ${dots}</p>`+
+    `<p style="font-size:13px;color:#ffd76a">⏳ Schon freigeschaltet: ${fmtT(lesson.earned)} Spielzeit</p>`+
+    `<p style="color:#bbb;font-size:14px">${t}</p>`;
+}
 function renderLesson(){
   const box=$('lessonBox');
   if(lesson.type==='match'){
@@ -1805,7 +1819,7 @@ function renderLesson(){
       if(b.disabled||lesson.sel===null)return;
       const L=box.querySelector(`[data-l="${lesson.sel}"]`),w=lesson.left[lesson.sel],rw=lesson.right[+b.dataset.r];
       if(w===rw){L.className='ok';b.className='ok';L.disabled=b.disabled=true;lesson.sel=null;lesson.done++;say(w[2]);snd(880,.1,'sine',.05);
-        if(lesson.done===4)setTimeout(lessonWon,700)}
+        if(lesson.done===4)setTimeout(questionSolved,700)}
       else{lesson.tries++;b.classList.add('bad');snd(160,.2,'sawtooth',.05);setTimeout(()=>b.classList.remove('bad'),500)}
     });
   }else{
@@ -1819,26 +1833,36 @@ function renderLesson(){
     if(rev){$('lsSpeak').onclick=()=>say(w[2]);setTimeout(()=>say(w[2]),300)}
     box.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{
       if(b.disabled)return;
-      if(opts[+b.dataset.o]===w){b.className='ok';say(w[2]);box.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);setTimeout(lessonWon,900)}
+      if(opts[+b.dataset.o]===w){b.className='ok';say(w[2]);box.querySelectorAll('[data-o]').forEach(x=>x.disabled=true);setTimeout(questionSolved,900)}
       else{lesson.tries++;b.className='bad';b.disabled=true;snd(160,.2,'sawtooth',.05)}
     });
   }
 }
-function lessonWon(){
-  english++;
-  let gift='';
-  if(lesson.tries===0){
-    const r=Math.random();
-    if(r<.25){add('diamond');gift='💎 1 Diamant'}else if(r<.6){add('arrow',8);gift='🏹 8 Pfeile'}else{add('apple',2);gift='🍎 2 Äpfel'}
-  }
+function questionSolved(){
+  const first=lesson.tries===0,sec=first?60:20;
+  lesson.q++;lesson.earned+=sec;english++;if(first)lesson.perfect++;
   const w=lesson.word;
-  $('lessonBox').innerHTML=`<h1 style="font-size:30px">⭐ Super gemacht!</h1>`+
+  $('lessonBox').innerHTML=`<h1 style="font-size:30px">${first?'⭐ Richtig!':'👍 Geschafft!'}</h1>`+
     (w?`<p style="font-size:20px;color:#fff">${w[0]} ${esc(w[1])} = <b>${esc(w[2])}</b></p>`:'')+
-    `<p>+1 Englisch-Stern (jetzt ${english})</p>`+
-    (gift?`<p style="color:#ffd76a">Belohnung, weil alles beim ersten Mal richtig war: ${gift}</p>`:`<p style="color:#aaa">Nächstes Mal beim ersten Versuch richtig = Belohnung!</p>`)+
-    `<button id="lsDone">Weiterspielen</button>`;
-  snd(784,.15,'triangle',.07);setTimeout(()=>snd(1046,.25,'triangle',.07),160);
-  $('lsDone').onclick=()=>{$('lesson').classList.add('hidden');lesson=null;lessonT=0;state='play';lock();saveGame(true)};
+    `<p style="font-size:20px;color:#ffd76a">+${sec} Sekunden Spielzeit</p>`+
+    (first?'':`<p style="color:#aaa;font-size:13px">Beim ersten Versuch richtig gibt's eine ganze Minute!</p>`);
+  snd(first?784:600,.15,'triangle',.07);if(first)setTimeout(()=>snd(1046,.2,'triangle',.07),150);
+  setTimeout(nextQuestion,1400);
+}
+function lessonDone(){
+  playTime+=lesson.earned;ptWarned=false;
+  let gift='';
+  if(lesson.perfect===LESSON_Q){
+    const r=Math.random();
+    if(r<.35){add('diamond');gift='💎 1 Diamant'}else if(r<.7){add('arrow',8);gift='🏹 8 Pfeile'}else{add('apple',3);gift='🍎 3 Äpfel'}
+  }
+  $('lessonBox').innerHTML=`<h1 style="font-size:30px">🎉 Kurs geschafft!</h1>`+
+    `<p style="font-size:22px;color:#fff">Du hast <b style="color:#7fd35a">${fmtT(lesson.earned)}</b> Spielzeit freigeschaltet!</p>`+
+    `<p>Beim ersten Versuch richtig: ${lesson.perfect} von ${LESSON_Q}</p>`+
+    (gift?`<p style="color:#ffd76a">Alles perfekt – Belohnung: ${gift}</p>`:`<p style="color:#aaa">Alle ${LESSON_Q} beim ersten Versuch richtig = Extra-Belohnung!</p>`)+
+    `<button id="lsDone">▶ Weiterspielen</button>`;
+  snd(784,.15,'triangle',.07);setTimeout(()=>snd(1046,.15,'triangle',.07),160);setTimeout(()=>snd(1568,.3,'triangle',.07),320);
+  $('lsDone').onclick=()=>{$('lesson').classList.add('hidden');lesson=null;state='play';lock();saveGame(true,true)};
 }
 
 let last=performance.now(),saveT=0;
@@ -1850,7 +1874,11 @@ function loop(now){
   if(perfT>2&&!document.hidden){perfT=0;
     if(frameAvg>27&&rScale>.55){rScale=Math.max(.55,rScale-.15);resize()}
     else if(frameAvg<15&&rScale<1){rScale=Math.min(1,rScale+.1);resize()}}
-  if(state==='play'&&!chatting){lessonT+=dt;if(lessonT>(english===0?60:150))startLesson()}
+  if(state==='play'&&!chatting){                 // Spielzeit läuft ab -> Englisch-Kurs
+    playTime-=dt;
+    if(playTime<=30&&!ptWarned){ptWarned=true;toast('⏳ Noch 30 Sekunden – dann kommt der Englisch-Kurs!')}
+    if(playTime<=0){playTime=0;startLesson()}
+  }
   if(state==='play'){update(dt);saveT+=dt;if(saveT>30){saveT=0;saveGame(true)}}
   netTick(dt);
   render();
