@@ -569,6 +569,37 @@ function buildCave(){
   for(const ch of chunks)ch.dirty=true;
   cave={x:cx,z:cz,y:floorY};
 }
+// Schutzmauer rund ums Dorf: Zinnen, vier Ecktürme, vier Tore mit Fackeln
+function buildWall(){
+  const gy=village.y,vx=village.x,vz=village.z,X0=vx-24,X1=vx+14,Z0=vz-23,Z1=vz+23,H=4;
+  const putAir=(x,y,z,id)=>{if(get(x,y,z)===0)put(x,y,z,id)};
+  const isGate=(x,z)=>(Math.abs(z-vz)<=1&&(x===X0||x===X1))||(Math.abs(x-vx)<=1&&(z===Z0||z===Z1));
+  for(let x=X0;x<=X1;x++)for(let z=Z0;z<=Z1;z++){
+    if(x!==X0&&x!==X1&&z!==Z0&&z!==Z1)continue;
+    const g=isGate(x,z);
+    put(x,gy,z,g?12:3);                                              // Fundament, im Tor Kiesweg
+    for(let y=gy+1;y<=gy+H;y++)put(x,y,z,g&&y<=gy+3?0:3);            // Mauer, im Tor 3 Blöcke hoch offen
+    for(let y=gy+H+1;y<SY;y++)put(x,y,z,0);
+    if(((x+z)&1)===0)put(x,gy+H+1,z,3);                              // Zinnen
+  }
+  // Ecktürme (3 × 3, höher als die Mauer)
+  for(const [cx,cz] of [[X0,Z0],[X0,Z1],[X1,Z0],[X1,Z1]]){
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      for(let y=gy;y<=gy+7;y++)put(cx+dx,y,cz+dz,3);
+      if(dx||dz){if(((dx+dz)&1)!==0)put(cx+dx,gy+8,cz+dz,3)}
+    }
+    put(cx,gy+8,cz,14);                                              // Fackel oben auf dem Turm
+  }
+  // Fackeln links und rechts an jedem Tor, innen und außen
+  for(const s2 of [-2,2]){
+    putAir(X0+1,gy+3,vz+s2,14);putAir(X0-1,gy+3,vz+s2,14);          // Westtor
+    putAir(X1-1,gy+3,vz+s2,14);                                      // Osttor (draußen steht der Höhlenbogen)
+    putAir(vx+s2,gy+3,Z0+1,14);putAir(vx+s2,gy+3,Z0-1,14);          // Nordtor
+    putAir(vx+s2,gy+3,Z1-1,14);putAir(vx+s2,gy+3,Z1+1,14);          // Südtor
+  }
+  for(let x=X0-2;x<=X1+2;x++)for(let z=Z0-2;z<=Z1+2;z++)if(x>=0&&z>=0&&x<SX&&z<SZ)calcTop(x,z);
+  for(const ch of chunks)ch.dirty=true;
+}
 // Sichere Orte: dort entstehen keine Monster und keins läuft hinein
 function safeZones(){const a=[];if(village)a.push({x:village.x-4.5,z:village.z+.5,r:31});if(cave)a.push({x:cave.x+.5,z:cave.z+.5,r:13});return a}
 function chooseVillageSite(){
@@ -1544,7 +1575,7 @@ let worldReady=false;
 function buildWorld(){
   seed=WORLD_SEED;rs=WORLD_RS;               // fester Startwert: bei allen Spielern genau dieselbe Grundwelt
   world.fill(0);generate();
-  buildVillage(SX>>1,SZ>>1);buildCave();spawnVillagers();
+  buildVillage(SX>>1,SZ>>1);buildCave();buildWall();spawnVillagers();
   spawn={x:village.x+.5,y:village.y+1,z:village.z+3.5};
   computeTorchLight();
 }
