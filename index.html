@@ -94,6 +94,8 @@
   #chatPop{position:fixed;left:50%;top:14%;transform:translate(-50%,-20px);max-width:80vw;background:#fffbe6;color:#222;border:3px solid #e8b820;border-radius:14px;padding:10px 18px;font-size:19px;box-shadow:0 6px 20px rgba(0,0,0,.4);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:50}
   #chatPop.show{opacity:1;transform:translate(-50%,0)}
   #chatPop b{color:#2e6fd0}
+  #tFly{right:calc(304px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
+  #tDown{right:calc(20px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom))}
   #tCam{right:calc(246px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
   #tTurbo{right:calc(188px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
   #tChat{right:calc(130px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));display:none}
@@ -135,6 +137,8 @@
   <div class="tbtn small" id="tChat">💬</div>
   <div class="tbtn small" id="tTurbo">🚀</div>
   <div class="tbtn small" id="tCam">🎥</div>
+  <div class="tbtn small" id="tFly">✈️</div>
+  <div class="tbtn" id="tDown" style="display:none">⬇</div>
 </div>
 
 <div class="ov" id="menu"><div class="box">
@@ -160,6 +164,7 @@
     <tr><td>Shift</td><td>Rennen</td></tr>
     <tr><td>R</td><td>🚀 Turbo an/aus (Geschwindigkeit 10)</td></tr>
     <tr><td>V</td><td>🎥 Kamera von hinten (eigene Figur sehen)</td></tr>
+    <tr><td>F</td><td>✈️ Fliegen an/aus (Leertaste hoch, Shift runter)</td></tr>
     <tr><td>Maus</td><td>Umschauen</td></tr>
     <tr><td>Linksklick (halten)</td><td>Abbauen / Angreifen</td></tr>
     <tr><td>Rechtsklick</td><td>Block setzen / Apfel essen</td></tr>
@@ -185,7 +190,7 @@ const $=id=>document.getElementById(id);
 const isTouch=navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches;
 const touchMove={x:0,y:0,mag:0};
 // Mehrspieler-Zustand (früh angelegt, weil Speichern/Zeichnen ihn schon beim Start abfragen)
-const ui={};let thirdPerson=false,turbo=false,bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,playTime=300,ptWarned=false,starterGiven=false;
+const ui={};let flyOffT=-1e9,flyDown=false,thirdPerson=false,turbo=false,bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,playTime=300,ptWarned=false,starterGiven=false;
 const remotes=new Map();
 let W=0,H=0;
 let rScale=1;   // wird automatisch kleiner, wenn das Gerät zu langsam ist
@@ -380,7 +385,7 @@ function generate(){
     for(let y=0;y<=hgt;y++){
       let id;
       if(y===0)id=11;
-      else if(y<hgt-3)id=R()<.014?8:(y<13&&R()<.006)?13:3;
+      else if(y<hgt-3)id=R()<.014?8:(y<13&&R()<.02)?13:3;
       else if(y<hgt)id=hgt<=19?6:2;
       else id=hgt<=19?6:1;
       if(y>1&&y<hgt-2&&n3(x/11,y/8,z/11)>.72)id=0;
@@ -560,6 +565,35 @@ function buildCave(){
     for(let r=1;r<14;r++){                       // vom Rand nach innen gehen, bis Platz frei ist
       const x=Math.round(cx+Math.cos(an)*(RX-r*.5)),z=Math.round(cz+Math.sin(an)*(RZ-r*.5)),y=floorY+3;
       if(get(x,y,z)===0&&(solidAt(x+1,y,z)||solidAt(x-1,y,z)||solidAt(x,y,z+1)||solidAt(x,y,z-1))){put(x,y,z,14);break}
+    }
+  }
+  // Gänge von der Halle in alle Richtungen, mit Fackeln und einer Schatzkammer voller Diamanten am Ende
+  {
+    let rr=9137;const rnd=()=>(rr=(rr*16807)%2147483647)/2147483647;
+    const carve=(x,y,z)=>{if(x>1&&z>1&&x<SX-2&&z<SZ-2&&y>1&&y<SY-1)put(x,y,z,0)};
+    const solidHere=(x,y,z)=>{const b=get(x,y,z);return b&&b!==14&&b!==9};
+    for(const a0 of [-2.4,-1.5,-.6,.3,1.2,2.0,2.8]){
+      let a=a0,px=cx+Math.cos(a)*(RX-1),pz=cz+Math.sin(a)*(RZ-1),py=floorY+1,ix=0,iz=0;
+      const len=22+Math.floor(rnd()*14);
+      for(let st=0;st<len;st++){
+        a+=(rnd()-.5)*.7;px+=Math.cos(a);pz+=Math.sin(a);
+        if(st%5===4&&py>4&&rnd()<.6)py--;                              // geht langsam tiefer hinab
+        const nx=Math.round(px),nz=Math.round(pz);
+        if(nx<4||nz<4||nx>SX-5||nz>SZ-5)break;
+        ix=nx;iz=nz;
+        for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(let y=py;y<=py+2;y++)carve(ix+dx,y,iz+dz);
+        if(st%6===3){                                                  // Fackel an der Gangwand
+          const sx=Math.round(-Math.sin(a)),sz=Math.round(Math.cos(a));
+          put(ix+sx,py+1,iz+sz,14);
+        }
+      }
+      // Schatzkammer am Ende
+      for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=0;dy<=3;dy++)
+        if(dx*dx+dz*dz+(dy-1)*(dy-1)<=8)carve(ix+dx,py+dy,iz+dz);
+      for(const [dx,dy,dz] of [[3,1,0],[-3,1,0],[0,1,3],[0,1,-3],[2,0,2],[-2,0,-2],[2,2,-2]])
+        if(solidHere(ix+dx,py+dy,iz+dz))put(ix+dx,py+dy,iz+dz,13);
+      put(ix,py,iz,9);put(ix,py+1,iz,9);                                // Kristall in der Mitte
+      put(ix+1,py+2,iz+2,14);
     }
   }
   // Fackeln an der Treppe und am Eingangsbogen
@@ -845,6 +879,13 @@ function renderHotbar(){
   if(id){hi.src=itemIcon(id);hi.classList.toggle('block',!!ITEMS[id].block);hi.style.display='block'}else hi.style.display='none';
 }
 // Gegenstand in die Hand nehmen
+function toggleFly(){
+  P.fly=!P.fly;if(!P.fly)flyOffT=performance.now();else P.vy=0;
+  toast(P.fly?'✈️ Fliegen an – Leertaste hoch, Shift runter':'🚶 Fliegen aus – du landest sanft');
+  snd(P.fly?500:350,.2,'sine',.06,P.fly?1000:200);
+  const b=document.getElementById('tFly');if(b)b.classList.toggle('on',!!P.fly);
+  const d=document.getElementById('tDown');if(d)d.style.display=P.fly?'flex':'none';
+}
 function toggleCam(){thirdPerson=!thirdPerson;$('handItem').style.visibility=thirdPerson?'hidden':'visible';toast(thirdPerson?'🎥 Kamera von hinten – du siehst deine Figur!':'👀 Kamera aus deinen Augen');const b=document.getElementById('tCam');if(b)b.classList.toggle('on',thirdPerson)}
 function toggleTurbo(){turbo=!turbo;toast(turbo?'🚀 Turbo an – Geschwindigkeit 10!':'🚶 Turbo aus');snd(turbo?600:300,.15,'triangle',.06,turbo?1200:200);const b=document.getElementById('tTurbo');if(b)b.classList.toggle('on',turbo)}
 function selectSlot(i){
@@ -869,7 +910,7 @@ function collide(e){
   return false;
 }
 function physics(e,dt){
-  e.vy=Math.max(-40,e.vy-25*dt);
+  if(!e.fly)e.vy=Math.max(-40,e.vy-25*dt);
   const steps=Math.max(1,Math.ceil(Math.max(Math.abs(e.vx),Math.abs(e.vy),Math.abs(e.vz))*dt/.08));
   const startVy=e.vy;let hitH=false;e.ground=false;
   for(let i=0;i<steps;i++)for(const a of ['x','y','z']){
@@ -1046,6 +1087,7 @@ addEventListener('keydown',e=>{
   if(k===' ')e.preventDefault();
   if(k>='1'&&k<='9')selectSlot(+k-1)
   if(k==='r')toggleTurbo();
+  if(k==='f')toggleFly();
   if(k==='v')toggleCam();
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
@@ -1068,7 +1110,7 @@ if(isTouch){
   $('ctrlTable').innerHTML=[
     ['Joystick links','Laufen (ganz drücken = rennen)'],['Wischen rechts','Umschauen'],['⤒','Springen'],
     ['⛏️ halten','Abbauen / Angreifen'],['🧱','Bauen / Essen / Schießen'],['Kästchen oben','Gegenstand wählen'],
-    ['🛠️','Herstellen'],['🚀','Turbo (Geschwindigkeit 10)'],['🎥','Kamera von hinten'],['⏸','Pause']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+    ['🛠️','Herstellen'],['🚀','Turbo (Geschwindigkeit 10)'],['🎥','Kamera von hinten'],['✈️','Fliegen (⤒ hoch, ⬇ runter)'],['⏸','Pause']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
   const st=$('stick'),kn=$('knob');let sid=null;
   const setStick=e=>{
     const r=st.getBoundingClientRect(),R=r.width/2;
@@ -1105,6 +1147,8 @@ if(isTouch){
   btn('tPause',()=>pauseGame());
   $('tTurbo').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')toggleTurbo()});
   $('tCam').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')toggleCam()});
+  $('tFly').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')toggleFly()});
+  btn('tDown',()=>flyDown=true,()=>flyDown=false);
   $('hotbar').addEventListener('pointerdown',e=>{const s=e.target.closest('.slot');if(s&&state==='play')selectSlot(+s.dataset.i)});
   document.addEventListener('gesturestart',e=>e.preventDefault());
   document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1180,19 +1224,20 @@ function update(dt){
   if(touchMove.mag>0){mx+=fwd[0]*touchMove.y+rt[0]*touchMove.x;mz+=fwd[1]*touchMove.y+rt[1]*touchMove.x}
   const inWater=get(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z))===15;
   let sp=turbo?10:(keys.shift||touchMove.mag>.95)?5.8:4.3;
-  if(inWater)sp*=.55;
+  if(P.fly)sp=turbo?16:8;else if(inWater)sp*=.55;
   const ml=Math.hypot(mx,mz);
   if(ml>1){mx/=ml;mz/=ml}
   P.vx=mx*sp+P.kx;P.vz=mz*sp+P.kz;
   const kd=Math.pow(.01,dt);P.kx*=kd;P.kz*=kd;
-  if(inWater){P.vy=Math.max(P.vy,-2.5);if(keys[' '])P.vy=3.2}
+  if(P.fly)P.vy=(keys[' ']?7:0)-((keys.shift||keys.c||flyDown)?7:0);   // Fliegen: hoch / runter
+  else if(inWater){P.vy=Math.max(P.vy,-2.5);if(keys[' '])P.vy=3.2}
   else if(keys[' ']&&P.ground)P.vy=8.3;
   else if(P.ground&&ml>0){                 // läuft man gegen eine einzelne Stufe: automatisch hochsteigen
     const fx=Math.floor(P.x+mx*.6),fz=Math.floor(P.z+mz*.6),fy=Math.floor(P.y+.01);
     if(solidAt(fx,fy,fz)&&!solidAt(fx,fy+1,fz)&&!solidAt(fx,fy+2,fz)&&!solidAt(Math.floor(P.x),fy+2,Math.floor(P.z)))P.vy=7.6;
   }
   const r=physics(P,dt);
-  if(r.land<-14){const fd=Math.floor((-r.land-13)/1.5);if(fd>0)hurtPlayer(fd,0,0)}
+  if(r.land<-14&&performance.now()-flyOffT>5000){const fd=Math.floor((-r.land-13)/1.5);if(fd>0)hurtPlayer(fd,0,0)}
   if(P.y<-10)respawn();
 
   // Leben regenerieren
@@ -1273,6 +1318,7 @@ function update(dt){
     m.atk-=dt;m.flash-=dt;
     if(m.angry&&!m.peace&&d<.6+(m.hb||.35)&&Math.abs(P.y-m.y)<1.8&&m.atk<=0){m.atk=1.6;hurtPlayer(m.dmg||1,dx/d,dz/d)}
     if(d>(m.t==='boss'?90:60)||m.y<-5)m.dead=true;
+    {const cxm=Math.floor(m.x),czm=Math.floor(m.z);if(cxm>=0&&czm>=0&&cxm<SX&&czm<SZ&&m.y<surf(cxm,czm)-2&&m.t!=='ptero')m.dead=true}   // unter der Erde: keine Monster
   }
   mobs=mobs.filter(m=>!m.dead);
 
