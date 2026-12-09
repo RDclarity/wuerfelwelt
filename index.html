@@ -94,6 +94,7 @@
   #chatPop{position:fixed;left:50%;top:14%;transform:translate(-50%,-20px);max-width:80vw;background:#fffbe6;color:#222;border:3px solid #e8b820;border-radius:14px;padding:10px 18px;font-size:19px;box-shadow:0 6px 20px rgba(0,0,0,.4);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:50}
   #chatPop.show{opacity:1;transform:translate(-50%,0)}
   #chatPop b{color:#2e6fd0}
+  #tCam{right:calc(246px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
   #tTurbo{right:calc(188px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top))}
   #tChat{right:calc(130px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));display:none}
   body.inroom #tChat{display:flex}
@@ -133,6 +134,7 @@
   <div class="tbtn small" id="tPause">⏸</div>
   <div class="tbtn small" id="tChat">💬</div>
   <div class="tbtn small" id="tTurbo">🚀</div>
+  <div class="tbtn small" id="tCam">🎥</div>
 </div>
 
 <div class="ov" id="menu"><div class="box">
@@ -157,6 +159,7 @@
     <tr><td>Leertaste</td><td>Springen</td></tr>
     <tr><td>Shift</td><td>Rennen</td></tr>
     <tr><td>R</td><td>🚀 Turbo an/aus (Geschwindigkeit 10)</td></tr>
+    <tr><td>V</td><td>🎥 Kamera von hinten (eigene Figur sehen)</td></tr>
     <tr><td>Maus</td><td>Umschauen</td></tr>
     <tr><td>Linksklick (halten)</td><td>Abbauen / Angreifen</td></tr>
     <tr><td>Rechtsklick</td><td>Block setzen / Apfel essen</td></tr>
@@ -176,16 +179,17 @@
 <script>
 // ================= Grundlagen =================
 const cv=document.getElementById('c');
-const gl=cv.getContext('webgl',{antialias:false});
+const gl=cv.getContext('webgl',{antialias:!(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches)});
 if(!gl){document.body.innerHTML='<div style="color:#fff;font:18px system-ui;padding:40px;text-align:center">Dein Browser kann leider kein 3D (WebGL).<br>Bitte öffne das Spiel in Chrome oder Safari.</div>';throw new Error('kein WebGL')}
 const $=id=>document.getElementById(id);
 const isTouch=navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches;
 const touchMove={x:0,y:0,mag:0};
 // Mehrspieler-Zustand (früh angelegt, weil Speichern/Zeichnen ihn schon beim Start abfragen)
-let turbo=false,bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,starterGiven=false;
+const ui={};let thirdPerson=false,turbo=false,bossT=75,avatar='mouse',net=null,chatting=false,lastMVP=null,sbClient=null,english=0,lessonT=0,lesson=null,starterGiven=false;
 const remotes=new Map();
 let W=0,H=0;
-function resize(){const d=Math.min(isTouch?1.5:2,devicePixelRatio||1);W=cv.width=Math.floor(innerWidth*d);H=cv.height=Math.floor(innerHeight*d);gl.viewport(0,0,W,H)}
+let rScale=1;   // wird automatisch kleiner, wenn das Gerät zu langsam ist
+function resize(){const d=Math.min(isTouch?1.5:2,devicePixelRatio||1)*rScale;W=cv.width=Math.floor(innerWidth*d);H=cv.height=Math.floor(innerHeight*d);gl.viewport(0,0,W,H)}
 addEventListener('resize',resize);resize();
 
 const SX=96,SZ=96,SY=48,CS=16;
@@ -320,6 +324,12 @@ tile(54,(x,y)=>((y>=3&&y<=5)&&((x>=2&&x<=4)||(x>=11&&x<=13)))?(y===4&&(x===3||x=
   (y>=8&&y<=13&&x>1&&x<14)?((y===8||y===13)&&x%2===0?[255,255,240]:(y>=9&&y<=12?[70,10,14]:[150,62,44])):nz([150,62,44],10));   // weit offenes Maul mit Zähnen
 tile(55,(x,y)=>((x*3+y)%8<2)?nz([60,80,70],10):nz([104,128,112],12));          // Krallenjäger: graugrün
 tile(56,dinoFace([104,128,112],[255,90,60]));
+tile(58,(x,y)=>(y===8||y===9)?[60,40,30]:nz([196,64,56],14));     // rotes Hemd
+tile(59,(x,y)=>(y===8||y===9)?[60,40,30]:nz([62,110,196],14));     // blaues Hemd
+tile(60,(x,y)=>y>12?[70,50,36]:(x===7||x===8)?nz([40,52,96],8):nz([58,74,128],12));   // Hose mit Schuhen
+tile(61,(x,y)=>y<4?nz([60,105,70],12):nz(SKIN,8));                  // Arm: Ärmel + Haut
+tile(62,()=>nz(HAIR,16));                                           // Haare oben
+tile(63,()=>nz([248,250,255],5));                                   // Wolke
 const diaSpots=[[4,4],[11,6],[6,11],[12,12]];
 tile(35,(x,y)=>{for(const [a,b] of diaSpots){const d=Math.abs(x-a)+Math.abs(y-b);if(d<=1)return (x===a-1||y===b-1)?[220,255,255]:[70,230,225];if(d===2)return [30,150,160]}return nz(STONE,18)});
 
@@ -578,7 +588,7 @@ function spawnVillagers(){
   villagers=[];if(!village)return;
   for(let i=0;i<9;i++){
     const a=i/9*6.28+.3,x=village.x+.5+Math.cos(a)*5,z=village.z+.5+Math.sin(a)*5;
-    villagers.push({x,y:village.y+1,z,vx:0,vy:0,vz:0,w:.3,h:1.8,yaw:a,ground:false,tx:x,tz:z,wait:Math.random()*3,greet:0,stuck:0});
+    villagers.push({look:i%3,ph:Math.random()*6,x,y:village.y+1,z,vx:0,vy:0,vz:0,w:.3,h:1.8,yaw:a,ground:false,tx:x,tz:z,wait:Math.random()*3,greet:0,stuck:0});
   }
 }
 function updateVillagers(dt){
@@ -620,8 +630,22 @@ precision mediump float;
 uniform sampler2D t;uniform float light;uniform vec3 fog;uniform float fogFar;uniform vec3 tint;
 varying vec2 vuv;varying float vs;varying float vd;
 void main(){vec4 c=texture2D(t,vuv);if(c.a<.5)discard;
-vec3 col=c.rgb*vs*light*tint;float f=clamp((vd-fogFar*.55)/(fogFar*.45),0.,1.);
+vec3 col=c.rgb*vs*light*tint*vec3(1.04,1.,.95);
+float g=dot(col,vec3(.299,.587,.114));col=mix(vec3(g),col,1.15);          // etwas kräftigere Farben
+float f=smoothstep(fogFar*.45,fogFar,vd);
 gl_FragColor=vec4(mix(col,fog,f),1.);}`);
+// Himmel mit Farbverlauf und Sonne (ein Rechteck über den ganzen Bildschirm)
+const skyProg=shader(`attribute vec2 p;varying vec2 q;void main(){q=p;gl_Position=vec4(p,.9999,1.);}`,`
+precision mediump float;varying vec2 q;uniform float pitch,fovY,aspect,yaw;uniform vec3 top,hor;
+void main(){
+  float el=pitch+q.y*fovY*.5,az=yaw-q.x*fovY*.5*aspect;
+  float t=clamp(el*1.1+.12,0.,1.);vec3 c=mix(hor,top,pow(t,.7));
+  float da=atan(sin(az-.9),cos(az-.9)),d=length(vec2(da*cos(el),el-.62));
+  c+=vec3(1.,.92,.65)*(smoothstep(.075,.06,d)*.9+exp(-d*4.)*.28);
+  gl_FragColor=vec4(c,1.);}`);
+const SK={p:gl.getAttribLocation(skyProg,'p'),pitch:gl.getUniformLocation(skyProg,'pitch'),fovY:gl.getUniformLocation(skyProg,'fovY'),
+  aspect:gl.getUniformLocation(skyProg,'aspect'),yaw:gl.getUniformLocation(skyProg,'yaw'),top:gl.getUniformLocation(skyProg,'top'),hor:gl.getUniformLocation(skyProg,'hor')};
+const skyBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
 const lineProg=shader(`attribute vec3 p;uniform mat4 m;void main(){gl_Position=m*vec4(p,1.);}`,
   `precision mediump float;void main(){gl_FragColor=vec4(0.,0.,0.,1.);}`);
 const A={p:gl.getAttribLocation(prog,'p'),uv:gl.getAttribLocation(prog,'uv'),s:gl.getAttribLocation(prog,'s')};
@@ -641,11 +665,14 @@ const FACES=[
   {d:[0,1,0], c:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]],s:1,  k:0},
   {d:[0,-1,0],c:[[0,0,1],[0,0,0],[1,0,0],[1,0,1]],s:.65,k:1},
 ];
-const UVC=[[0,1],[0,0],[1,0],[1,1]],ORD=[0,1,2,0,2,3];
-function pushQuad(a,pts,tileI,shade){
-  const tx=(tileI%8)/8,ty=Math.floor(tileI/8)/8,e=.0006;
-  for(const k of ORD){const c=pts[k],uv=UVC[k];a.push(c[0],c[1],c[2],tx+(uv[0]?.125-e:e),ty+(uv[1]?.125-e:e),shade)}
+const UVC=[[0,1],[0,0],[1,0],[1,1]],ORD=[0,1,2,0,2,3],ORD2=[1,2,3,1,3,0];
+for(const f of FACES){const n=f.d.findIndex(v=>v!==0);f.ta=[0,1,2].filter(a=>a!==n)}   // die zwei Achsen in der Fläche
+const AOF=[.5,.68,.84,1];
+function pushQuad(a,pts,tileI,shade,flip){
+  const tx=(tileI%8)/8,ty=Math.floor(tileI/8)/8,e=.0006,one=typeof shade==='number';
+  for(const k of (flip?ORD2:ORD)){const c=pts[k],uv=UVC[k];a.push(c[0],c[1],c[2],tx+(uv[0]?.125-e:e),ty+(uv[1]?.125-e:e),one?shade:shade[k])}
 }
+const occ=(x,y,z)=>{const n=get(x,y,z);return n&&!BLOCK[n].tr?1:0};
 
 const NCX=SX/CS,NCZ=SZ/CS;
 const chunks=[];
@@ -688,7 +715,15 @@ function buildChunk(ch){
       let sh=f.s;
       if(nx>=0&&nzz>=0&&nx<SX&&nzz<SZ&&ny<colTop[nx*SZ+nzz])sh*=.68;
       if(nx>=0&&nzz>=0&&nx<SX&&nzz<SZ&&ny<SY){const tl=tlight[I(nx,ny,nzz)];if(tl)sh=Math.min(1.25,Math.max(sh,f.s*(.72+tl*.08)))}
-      pushQuad(a,f.c.map(c=>[x+c[0],y+c[1],z+c[2]]),b.t[f.k],sh);
+      // Ecken-Schatten: je mehr Nachbarblöcke an einer Ecke, desto dunkler
+      const sh4=[0,0,0,0],ao=[0,0,0,0],[ua,va]=f.ta,nb=[nx,ny,nzz];
+      for(let k=0;k<4;k++){
+        const c=f.c[k],su=c[ua]?1:-1,sv=c[va]?1:-1;
+        const p1=nb.slice(),p2=nb.slice(),p3=nb.slice();p1[ua]+=su;p2[va]+=sv;p3[ua]+=su;p3[va]+=sv;
+        const s1=occ(p1[0],p1[1],p1[2]),s2=occ(p2[0],p2[1],p2[2]),cc=occ(p3[0],p3[1],p3[2]);
+        ao[k]=s1&&s2?0:3-(s1+s2+cc);sh4[k]=sh*AOF[ao[k]];
+      }
+      pushQuad(a,f.c.map(c=>[x+c[0],y+c[1],z+c[2]]),b.t[f.k],sh4,ao[1]+ao[3]>ao[0]+ao[2]);
     }
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,ch.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.STATIC_DRAW);
@@ -779,6 +814,7 @@ function renderHotbar(){
   if(id){hi.src=itemIcon(id);hi.classList.toggle('block',!!ITEMS[id].block);hi.style.display='block'}else hi.style.display='none';
 }
 // Gegenstand in die Hand nehmen
+function toggleCam(){thirdPerson=!thirdPerson;$('handItem').style.visibility=thirdPerson?'hidden':'visible';toast(thirdPerson?'🎥 Kamera von hinten – du siehst deine Figur!':'👀 Kamera aus deinen Augen');const b=document.getElementById('tCam');if(b)b.classList.toggle('on',thirdPerson)}
 function toggleTurbo(){turbo=!turbo;toast(turbo?'🚀 Turbo an – Geschwindigkeit 10!':'🚶 Turbo aus');snd(turbo?600:300,.15,'triangle',.06,turbo?1200:200);const b=document.getElementById('tTurbo');if(b)b.classList.toggle('on',turbo)}
 function selectSlot(i){
   if(i===sel)return;
@@ -979,6 +1015,7 @@ addEventListener('keydown',e=>{
   if(k===' ')e.preventDefault();
   if(k>='1'&&k<='9')selectSlot(+k-1)
   if(k==='r')toggleTurbo();
+  if(k==='v')toggleCam();
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 addEventListener('mousemove',e=>{
@@ -1000,7 +1037,7 @@ if(isTouch){
   $('ctrlTable').innerHTML=[
     ['Joystick links','Laufen (ganz drücken = rennen)'],['Wischen rechts','Umschauen'],['⤒','Springen'],
     ['⛏️ halten','Abbauen / Angreifen'],['🧱','Bauen / Essen / Schießen'],['Kästchen oben','Gegenstand wählen'],
-    ['🛠️','Herstellen'],['🚀','Turbo (Geschwindigkeit 10)'],['⏸','Pause']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
+    ['🛠️','Herstellen'],['🚀','Turbo (Geschwindigkeit 10)'],['🎥','Kamera von hinten'],['⏸','Pause']].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
   const st=$('stick'),kn=$('knob');let sid=null;
   const setStick=e=>{
     const r=st.getBoundingClientRect(),R=r.width/2;
@@ -1036,6 +1073,7 @@ if(isTouch){
   btn('tCraft',()=>openCraft());
   btn('tPause',()=>pauseGame());
   $('tTurbo').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')toggleTurbo()});
+  $('tCam').addEventListener('pointerdown',e=>{e.preventDefault();if(state==='play')toggleCam()});
   $('hotbar').addEventListener('pointerdown',e=>{const s=e.target.closest('.slot');if(s&&state==='play')selectSlot(+s.dataset.i)});
   document.addEventListener('gesturestart',e=>e.preventDefault());
   document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1208,8 +1246,9 @@ function update(dt){
   mobs=mobs.filter(m=>!m.dead);
 
   // Anzeige
-  $('prog').style.display=breaking&&breakP>0?'block':'none';
-  $('prog').firstChild.style.width=Math.min(100,breakP*100)+'%';
+  const pd=breaking&&breakP>0?'block':'none',pw=Math.round(Math.min(100,breakP*100))+'%';
+  if(pd!==ui.pd){$('prog').style.display=pd;ui.pd=pd}
+  if(pw!==ui.pw){$('prog').firstChild.style.width=pw;ui.pw=pw}
   let vtxt='';
   if(village){
     const vx=village.x+.5-P.x,vz=village.z+.5-P.z,d=Math.hypot(vx,vz);
@@ -1221,9 +1260,12 @@ function update(dt){
       vtxt=`🏘️ Dorf: ${Math.round(d)} Blöcke ${['↑','↗','→','↘','↓','↙','←','↖'][((Math.round(ang/(Math.PI/4))%8)+8)%8]}`;
     }
   }
-  $('info').innerHTML=`☀️ Monster besiegt: ${kills} · 🇬🇧 Englisch-Sterne: ${english}<br>${vtxt}`;
+  const ih=`☀️ Monster besiegt: ${kills} · 🇬🇧 Englisch-Sterne: ${english}<br>${vtxt}`;
+  if(ih!==ui.info){$('info').innerHTML=ih;ui.info=ih}
 }
 
+const CLOUDS=[];{let r=4242;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+  for(let i=0;i<16;i++)CLOUDS.push({x:rnd()*180,z:rnd()*150-30,w:6+rnd()*12,d:4+rnd()*8})}
 function mobQuads(){
   const a=[];
   const fig=(m,body,face,head,flash)=>{
@@ -1237,11 +1279,36 @@ function mobQuads(){
     box(.3,1.15,1.75,.3,face,head);  // Kopf
   };
   const now=performance.now()/1000;
+  // Spielerfigur: Maus oder Dino, mit schwingenden Armen und Beinen
+  const drawAvatar=(o,kind,moving)=>{
+    const sw=moving?Math.sin(now*10)*.6:0;
+    if(kind==='dino'){
+      boxQ(o,.12,0,.62,.14,33,33,33,false,-.17,0,0,sw,.62);boxQ(o,.12,0,.62,.14,33,33,33,false,.17,0,0,-sw,.62);
+      boxQ(o,.29,.58,1.3,.25,33,33,33,false);
+      boxQ(o,.2,.66,1.2,.02,40,40,40,false,0,0,.26);                                   // heller Bauch
+      boxQ(o,.05,.95,1.2,.05,33,33,33,false,-.3,0,.12,-sw*.5,1.18);boxQ(o,.05,.95,1.2,.05,33,33,33,false,.3,0,.12,sw*.5,1.18);
+      boxQ(o,.27,1.28,1.72,.33,34,33,33,false,0,0,.12);
+      for(const y of [.85,1.05,1.25,1.45])boxQ(o,.03,y,y+.15,.07,44,44,44,false,0,0,-.27);
+      boxQ(o,.13,.6,.85,.38,33,33,33,false,0,0,-.58);boxQ(o,.07,.62,.78,.3,33,33,33,false,0,0,-1.1);
+    }else{
+      boxQ(o,.08,0,.5,.09,27,27,27,false,-.12,0,0,sw,.5);boxQ(o,.08,0,.5,.09,27,27,27,false,.12,0,0,-sw,.5);
+      boxQ(o,.09,0,.08,.13,29,29,29,false,-.12,0,.04,sw,.5);boxQ(o,.09,0,.08,.13,29,29,29,false,.12,0,.04,-sw,.5);   // Füße
+      boxQ(o,.25,.48,1.12,.2,27,27,27,false);
+      boxQ(o,.17,.55,1.02,.02,29,29,29,false,0,0,.21);                                  // rosa Bauch
+      boxQ(o,.06,.62,1.05,.06,27,27,27,false,-.31,0,0,-sw*.7,1.02);boxQ(o,.06,.62,1.05,.06,27,27,27,false,.31,0,0,sw*.7,1.02);
+      boxQ(o,.27,1.1,1.6,.25,28,27,27,false);
+      boxQ(o,.1,1.18,1.34,.08,29,29,29,false,0,0,.3);                                   // Schnauze
+      boxQ(o,.17,1.48,1.9,.03,29,27,27,false,-.25,0,0);boxQ(o,.17,1.48,1.9,.03,29,27,27,false,.25,0,0);   // große Ohren
+      boxQ(o,.025,.55,.6,.3,29,29,29,false,0,0,-.48);boxQ(o,.025,.55,.95,.025,29,29,29,false,0,0,-.78);   // Schwanz
+    }
+  };
   // Quader, gedreht in Blickrichtung des Monsters. front = Seite zum Spieler, ox = seitlicher Versatz
-  const boxQ=(m,hw,y0,y1,hd,front,side,topT,flash,ox=0,oy=0,oz=0)=>{
-    const c=Math.cos(m.yaw),s=Math.sin(m.yaw);
+  // rot = Schwingen um eine waagrechte Achse in Höhe piv (für Arme und Beine)
+  const boxQ=(m,hw,y0,y1,hd,front,side,topT,flash,ox=0,oy=0,oz=0,rot=0,piv=y1)=>{
+    const c=Math.cos(m.yaw),s=Math.sin(m.yaw),cr=Math.cos(rot),sr=Math.sin(rot);
     for(let fi=0;fi<6;fi++){const f=FACES[fi];
-      const pts=f.c.map(([u,v,w])=>{const lx=ox+(u*2-1)*hw,lz=oz+(w*2-1)*hd;return [m.x+lx*c+lz*s,m.y+oy+y0+v*(y1-y0),m.z-lx*s+lz*c]});
+      const pts=f.c.map(([u,v,w])=>{const lx=ox+(u*2-1)*hw,ly=y0+v*(y1-y0)-piv,lz0=(w*2-1)*hd;
+        const ly2=piv+ly*cr-lz0*sr,lz=oz+ly*sr+lz0*cr;return [m.x+lx*c+lz*s,m.y+oy+ly2,m.z-lx*s+lz*c]});
       pushQuad(a,pts,fi===2?front:fi===4?topT:side,(f.s+.15)*(flash?2.2:1));
     }};
   for(const m of mobs){
@@ -1255,12 +1322,12 @@ function mobQuads(){
       boxQ(m,.32,0,1.0,.28,25,26,26,fl,0,hov);
       boxQ(m,.22,-.18,0,.2,26,26,26,fl,0,hov);   // Schweif
     }else if(m.t==='mouse'||m.t==='pig'||m.t==='dog'){
-      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*(m.t==='mouse'?18:11)+m.ph)*.06:0;
+      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*(m.t==='mouse'?18:11)+m.ph)*.6:0;
       const D={mouse:{bw:.24,b0:.12,b1:.5,bd:.34,hw:.2,h0:.22,h1:.6,hd:.18,hz:.44,F:28,S:27,L:.12},
                pig:  {bw:.34,b0:.3,b1:.82,bd:.48,hw:.28,h0:.42,h1:.92,hd:.22,hz:.62,F:30,S:29,L:.3},
                dog:  {bw:.24,b0:.36,b1:.8,bd:.42,hw:.22,h0:.6,h1:1.06,hd:.22,hz:.56,F:32,S:31,L:.36}}[m.t];
       for(const [lx,lz,ph] of [[-1,1,0],[1,1,1],[-1,-1,1],[1,-1,0]])      // vier Beine
-        boxQ(m,.07,0,D.L,.07,D.S,D.S,D.S,fl,lx*(D.bw-.08),ph?walk:-walk,lz*(D.bd-.1));
+        boxQ(m,.07,0,D.L,.07,D.S,D.S,D.S,fl,lx*(D.bw-.08),0,lz*(D.bd-.1),ph?walk:-walk,D.L);
       boxQ(m,D.bw,D.b0,D.b1,D.bd,D.S,D.S,D.S,fl);                         // Körper
       boxQ(m,D.hw,D.h0,D.h1,D.hd,D.F,D.S,D.S,fl,0,0,D.hz);                // Kopf
       if(m.t==='mouse'){                                                   // große runde Ohren + langer Schwanz
@@ -1274,16 +1341,16 @@ function mobQuads(){
         boxQ(m,.04,.75,.85,.18,31,31,31,fl,0,Math.sin(now*14)*.05,-.58);
       }
     }else if(m.t==='raptor'){
-      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*14+m.ph)*.08:0;
-      boxQ(m,.06,0,.5,.07,36,36,36,fl,-.12,walk);boxQ(m,.06,0,.5,.07,36,36,36,fl,.12,-walk);
+      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*14+m.ph)*.6:0;
+      boxQ(m,.06,0,.5,.07,36,36,36,fl,-.12,0,0,walk,.5);boxQ(m,.06,0,.5,.07,36,36,36,fl,.12,0,0,-walk,.5);
       boxQ(m,.18,.45,.85,.32,36,36,36,fl);
       boxQ(m,.14,.75,1.08,.2,37,36,36,fl,0,0,.42);
       boxQ(m,.06,.6,.72,.4,36,36,36,fl,0,0,-.62);
     }else if(m.t==='trike'||m.t==='stego'||m.t==='neck'){
-      const walk=Math.hypot(m.vx,m.vz)>.2?Math.sin(now*7+m.ph)*.07:0;
+      const walk=Math.hypot(m.vx,m.vz)>.2?Math.sin(now*7+m.ph)*.45:0;
       const S=m.t==='trike'?38:m.t==='stego'?43:41,F=m.t==='trike'?39:m.t==='stego'?43:42,L=m.t==='neck'?.7:.45;
       for(const [lx,lz,ph] of [[-1,1,0],[1,1,1],[-1,-1,1],[1,-1,0]])
-        boxQ(m,.11,0,L,.11,S,S,S,fl,lx*.28,ph?walk:-walk,lz*.42);
+        boxQ(m,.11,0,L,.11,S,S,S,fl,lx*.28,0,lz*.42,ph?walk:-walk,L);
       if(m.t==='neck'){
         boxQ(m,.42,.65,1.3,.7,S,S,S,fl);
         boxQ(m,.14,1.2,2.55,.14,S,S,S,fl,0,0,.72);                       // langer Hals
@@ -1311,8 +1378,8 @@ function mobQuads(){
       boxQ(m,.45,.12,.16,.25,45,45,45,fl,-.58,fly+flap);boxQ(m,.45,.12,.16,.25,45,45,45,fl,.58,fly+flap); // Flügel
       boxQ(m,.03,.28,.42,.12,45,45,45,fl,0,fly,.3);                      // Kamm
     }else if(m.t==='boss'){
-      const walk=Math.hypot(m.vx,m.vz)>.2?Math.sin(now*5+m.ph)*.14:0;
-      boxQ(m,.24,0,1.1,.26,47,47,47,fl,-.36,walk);boxQ(m,.24,0,1.1,.26,47,47,47,fl,.36,-walk);    // dicke Beine
+      const walk=Math.hypot(m.vx,m.vz)>.2?Math.sin(now*5+m.ph)*.4:0;
+      boxQ(m,.24,0,1.1,.26,47,47,47,fl,-.36,0,0,walk,1.1);boxQ(m,.24,0,1.1,.26,47,47,47,fl,.36,0,0,-walk,1.1);    // dicke Beine
       boxQ(m,.62,1.0,2.25,.85,47,47,47,fl);                                                       // riesiger Körper
       boxQ(m,.48,1.95,2.85,.55,48,47,47,fl,0,0,.95);                                              // Kopf mit glühenden Augen
       boxQ(m,.42,2.85,3.05,.38,49,49,49,fl,0,0,.95);                                              // Krone
@@ -1321,23 +1388,23 @@ function mobQuads(){
       for(const z of [-.5,0,.5])boxQ(m,.05,2.25,2.65,.14,47,47,47,fl,0,0,z);                      // Rückenstacheln
       if(m.hp<m.maxHp)boxQ(m,.6*m.hp/m.maxHp,3.5,3.6,.03,48,48,48,false,0,0,0);                   // Lebensbalken
     }else if(m.t==='rex'){
-      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*7+m.ph)*.11:0,jaw=Math.abs(Math.sin(now*4+m.ph))*.08;
-      boxQ(m,.16,0,.9,.18,53,53,53,fl,-.25,walk);boxQ(m,.16,0,.9,.18,53,53,53,fl,.25,-walk);      // kräftige Beine
+      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*7+m.ph)*.5:0,jaw=Math.abs(Math.sin(now*4+m.ph))*.08;
+      boxQ(m,.16,0,.9,.18,53,53,53,fl,-.25,0,0,walk,.9);boxQ(m,.16,0,.9,.18,53,53,53,fl,.25,0,0,-walk,.9);      // kräftige Beine
       boxQ(m,.44,.85,1.65,.6,53,53,53,fl);                                                        // Körper
       boxQ(m,.36,1.55,2.15,.42,54,53,53,fl,0,0,.75);                                              // großer Kopf mit offenem Maul
       boxQ(m,.32,1.3-jaw,1.5-jaw,.38,53,53,53,fl,0,0,.8);                                         // Unterkiefer (klappt)
       boxQ(m,.22,1.0,1.35,.4,53,53,53,fl,0,0,-.95);boxQ(m,.11,1.05,1.25,.35,53,53,53,fl,0,0,-1.6);// langer Schwanz
     }else if(m.t==='hunter'){
-      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*15+m.ph)*.09:0;
-      boxQ(m,.06,0,.55,.07,55,55,55,fl,-.13,walk);boxQ(m,.06,0,.55,.07,55,55,55,fl,.13,-walk);
-      boxQ(m,.03,0,.08,.12,40,40,40,fl,-.13,walk,.1);boxQ(m,.03,0,.08,.12,40,40,40,fl,.13,-walk,.1); // Krallen
+      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*15+m.ph)*.6:0;
+      boxQ(m,.06,0,.55,.07,55,55,55,fl,-.13,0,0,walk,.55);boxQ(m,.06,0,.55,.07,55,55,55,fl,.13,0,0,-walk,.55);
+      boxQ(m,.03,0,.08,.12,40,40,40,fl,-.13,0,.1,walk,.55);boxQ(m,.03,0,.08,.12,40,40,40,fl,.13,0,.1,-walk,.55); // Krallen
       boxQ(m,.19,.5,.92,.34,55,55,55,fl);
       boxQ(m,.15,.8,1.15,.22,56,55,55,fl,0,0,.45);
       boxQ(m,.03,1.15,1.35,.16,53,53,53,fl,0,0,.4);                                              // roter Kamm
       boxQ(m,.06,.65,.77,.45,55,55,55,fl,0,0,-.68);
     }else if(m.t==='dino'){
-      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*7+m.ph)*.1:0;
-      boxQ(m,.14,0,.75,.16,33,33,33,fl,-.22,walk,0);boxQ(m,.14,0,.75,.16,33,33,33,fl,.22,-walk,0);   // zwei kräftige Beine
+      const walk=Math.hypot(m.vx,m.vz)>.3?Math.sin(now*7+m.ph)*.5:0;
+      boxQ(m,.14,0,.75,.16,33,33,33,fl,-.22,0,0,walk,.75);boxQ(m,.14,0,.75,.16,33,33,33,fl,.22,0,0,-walk,.75);   // zwei kräftige Beine
       boxQ(m,.4,.7,1.45,.55,33,33,33,fl);                                  // Körper
       boxQ(m,.3,1.3,1.9,.34,34,33,33,fl,0,0,.62);                          // Kopf mit Zähnen
       boxQ(m,.2,.85,1.2,.35,33,33,33,fl,0,0,-.85);boxQ(m,.1,.9,1.05,.3,33,33,33,fl,0,0,-1.4); // langer Schwanz
@@ -1347,22 +1414,19 @@ function mobQuads(){
       boxQ(m,.52,.85,1.22,.52,19,19,19,fl,0,bob);
     }
   }
-  for(const v of villagers)fig(v,16,17,18,false);
-  for(const r of remotes.values()){                       // Mitspieler: aufrecht stehende Maus oder Dino
-    const walk=r.moving?Math.sin(now*10)*.07:0;
-    if(r.av==='dino'){
-      boxQ(r,.11,0,.65,.13,33,33,33,false,-.16,walk);boxQ(r,.11,0,.65,.13,33,33,33,false,.16,-walk);
-      boxQ(r,.28,.6,1.35,.24,33,33,33,false);
-      boxQ(r,.26,1.3,1.75,.32,34,33,33,false,0,0,.12);
-      boxQ(r,.12,.6,.85,.4,33,33,33,false,0,0,-.55);boxQ(r,.06,.62,.75,.3,33,33,33,false,0,0,-1.0);
-      for(const y of [1.0,1.25,1.5])boxQ(r,.03,y,y+.15,.06,44,44,44,false,0,0,-.28);
-      continue;
-    }
-    boxQ(r,.08,0,.5,.08,27,27,27,false,-.12,walk);boxQ(r,.08,0,.5,.08,27,27,27,false,.12,-walk);
-    boxQ(r,.24,.5,1.15,.18,27,27,27,false);
-    boxQ(r,.27,1.15,1.62,.25,28,27,27,false);
-    boxQ(r,.15,1.5,1.9,.03,29,27,27,false,-.22,0,.02);boxQ(r,.15,1.5,1.9,.03,29,27,27,false,.22,0,.02);
-    boxQ(r,.025,.55,.6,.35,29,29,29,false,0,0,-.5);
+  for(const v of villagers){                              // Dorfbewohner mit Hose, Armen, Haaren
+    const mv=Math.hypot(v.vx,v.vz)>.2,sw=mv?Math.sin(now*8+(v.ph||0))*.6:0,sh=[16,58,59][v.look||0];
+    boxQ(v,.1,0,.75,.1,60,60,60,false,-.11,0,0,sw,.75);boxQ(v,.1,0,.75,.1,60,60,60,false,.11,0,0,-sw,.75);
+    boxQ(v,.24,.75,1.35,.14,sh,sh,sh,false);
+    boxQ(v,.08,.72,1.33,.08,61,61,sh,false,-.32,0,0,-sw*.8,1.3);boxQ(v,.08,.72,1.33,.08,61,61,sh,false,.32,0,0,sw*.8,1.3);
+    boxQ(v,.25,1.35,1.85,.25,17,18,62,false);
+  }
+  for(const r of remotes.values())drawAvatar({x:r.x,y:r.y,z:r.z,yaw:r.yaw+Math.PI},r.av,r.moving);   // Mitspieler (richtig herum)
+  if(thirdPerson)drawAvatar({x:P.x,y:P.y,z:P.z,yaw:P.yaw+Math.PI},avatar,Math.hypot(P.vx,P.vz)>.5);   // eigene Figur
+  // Wolken ziehen langsam über den Himmel
+  for(const c of CLOUDS){
+    const x=((c.x+now*.6)%180+180)%180-42;
+    pushBox(a,x,SY+6,c.z,x+c.w,SY+6.6,c.z+c.d,63,1.05);
   }
   // Pfeile: Spitze aus Stein, Schaft aus Holz
   for(const ar of arrows){
@@ -1376,21 +1440,47 @@ function mobQuads(){
 }
 
 function render(){
-  const k=(light-.16)/.84;
-  const sky=[.02+.51*k,.03+.72*k,.08+.87*k];
-  gl.clearColor(sky[0],sky[1],sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const TOP=[.3,.55,.93],HOR=[.74,.86,.98];
+  gl.clearColor(HOR[0],HOR[1],HOR[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const e=eye(),d=look();
-  const proj=persp(1.25,W/H,.05,200),view=lookAt(e,[e[0]+d[0],e[1]+d[1],e[2]+d[2]]);
+  // Kamera: normal aus den Augen der Figur, mit V von hinten (stößt nicht durch Wände)
+  let ce=e,tgt=[e[0]+d[0],e[1]+d[1],e[2]+d[2]];
+  if(thirdPerson){
+    let t=4.2;
+    for(let q=.3;q<=4.2;q+=.1)if(solidAt(Math.floor(e[0]-d[0]*q),Math.floor(e[1]-d[1]*q+.5),Math.floor(e[2]-d[2]*q))){t=Math.max(.5,q-.35);break}
+    ce=[e[0]-d[0]*t,e[1]-d[1]*t+.5,e[2]-d[2]*t];tgt=[e[0]+d[0]*3,e[1]+d[1]*3,e[2]+d[2]*3];
+  }
+  const fogFar=isTouch?58:72;
+  const proj=persp(1.25,W/H,.05,240),view=lookAt(ce,tgt);
   const mvp=mul(proj,view);lastMVP=mvp;
 
-  let built=0;for(const ch of chunks)if(ch.dirty&&built<4){buildChunk(ch);built++}
+  // Himmel mit Verlauf und Sonne
+  const vd=[tgt[0]-ce[0],tgt[1]-ce[1],tgt[2]-ce[2]],vl=Math.hypot(...vd);
+  gl.disable(gl.DEPTH_TEST);gl.useProgram(skyProg);
+  gl.disableVertexAttribArray(A.uv);gl.disableVertexAttribArray(A.s);
+  gl.uniform1f(SK.pitch,Math.asin(vd[1]/vl));gl.uniform1f(SK.yaw,Math.atan2(-vd[0],-vd[2]));
+  gl.uniform1f(SK.fovY,1.25);gl.uniform1f(SK.aspect,W/H);gl.uniform3fv(SK.top,TOP);gl.uniform3fv(SK.hor,HOR);
+  gl.bindBuffer(gl.ARRAY_BUFFER,skyBuf);gl.enableVertexAttribArray(SK.p);gl.vertexAttribPointer(SK.p,2,gl.FLOAT,false,0,0);
+  gl.drawArrays(gl.TRIANGLES,0,6);gl.enable(gl.DEPTH_TEST);
+
+  // Teile der Welt neu bauen: höchstens ~5 ms pro Bild, damit es nicht ruckelt
+  const tb=performance.now();
+  for(const ch of chunks)if(ch.dirty){buildChunk(ch);if(performance.now()-tb>5)break}
 
   gl.useProgram(prog);
-  gl.uniformMatrix4fv(U.m,false,mvp);gl.uniform1f(U.light,light);gl.uniform3fv(U.fog,sky);gl.uniform1f(U.fogFar,56);gl.uniform3f(U.tint,1,1,1);
+  gl.uniformMatrix4fv(U.m,false,mvp);gl.uniform1f(U.light,light);gl.uniform3fv(U.fog,HOR);gl.uniform1f(U.fogFar,fogFar);gl.uniform3f(U.tint,1,1,1);
   gl.bindTexture(gl.TEXTURE_2D,tex);
-  for(const ch of chunks){if(!ch.n)continue;gl.bindBuffer(gl.ARRAY_BUFFER,ch.buf);bindAttribs();gl.drawArrays(gl.TRIANGLES,0,ch.n)}
+  // nur zeichnen, was vor einem liegt und nicht zu weit weg ist
+  const hx=vd[0],hz=vd[2],hl=Math.hypot(hx,hz)||1;
+  for(const ch of chunks){
+    if(!ch.n)continue;
+    const cx=ch.cx*CS+8-ce[0],cz=ch.cz*CS+8-ce[2],dist=Math.hypot(cx,cz);
+    if(dist>fogFar+14)continue;
+    if(dist>14&&(cx*hx+cz*hz)/hl<-14)continue;
+    gl.bindBuffer(gl.ARRAY_BUFFER,ch.buf);bindAttribs();gl.drawArrays(gl.TRIANGLES,0,ch.n);
+  }
 
-  if(mobs.length||villagers.length||arrows.length||remotes.size){
+  {
     const mq=mobQuads();gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mq),gl.DYNAMIC_DRAW);bindAttribs();
     gl.uniform1f(U.light,Math.max(light,.45));gl.drawArrays(gl.TRIANGLES,0,mq.length/6);
   }
@@ -1585,7 +1675,7 @@ function netTick(dt){
     if(sx<-50||sx>innerWidth+50||sy<-20||sy>innerHeight+20)continue;
     html+=`<div class="ntag" style="left:${sx|0}px;top:${sy|0}px">${r.av==='dino'?'🦖':'🐭'} ${esc(r.name||'?')}</div>`;
   }
-  $('tags').innerHTML=html;
+  if(html!==ui.tags){$('tags').innerHTML=html;ui.tags=html}
 }
 // ---- Chat ----
 let popT;
@@ -1721,8 +1811,14 @@ function lessonWon(){
 }
 
 let last=performance.now(),saveT=0;
+let frameAvg=16,perfT=0;
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
+  // Auflösung automatisch anpassen, damit es flüssig bleibt
+  frameAvg=frameAvg*.95+dt*1000*.05;perfT+=dt;
+  if(perfT>2&&!document.hidden){perfT=0;
+    if(frameAvg>27&&rScale>.55){rScale=Math.max(.55,rScale-.15);resize()}
+    else if(frameAvg<15&&rScale<1){rScale=Math.min(1,rScale+.1);resize()}}
   if(state==='play'&&!chatting){lessonT+=dt;if(lessonT>(english===0?60:150))startLesson()}
   if(state==='play'){update(dt);saveT+=dt;if(saveT>30){saveT=0;saveGame(true)}}
   netTick(dt);
